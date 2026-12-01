@@ -193,3 +193,26 @@ td.conf{background:var(--redbg)!important;color:#8a1f11;font-weight:600}
 .more .menu { position: absolute; top: calc(100% + 6px); inset-inline-start: 0; max-width: calc(100vw - 20px); background: #fff; color: #0f172a; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 12px 30px rgba(15, 23, 42, .18); padding: 6px; min-width: 210px; z-index: 60; display: grid; }
 .more .menu a { color: #0f172a; padding: 8px 10px; border-radius: 8px; text-decoration: none; display: flex; gap: 9px; align-items: center; font-size: 15px; }
 .more .menu a:hover, .more .menu a.on { background: #eef2f7; color: var(--brand); }
+
+/* ===== Combo 1.1 : les autres pages prennent l'allure du jeu (thème clair) ===== */
+:root{--bg:#fbf7ef;--line:#e9e1d2;--mute:#6b6457}
+body{background-color:#fbf7ef;background-image:radial-gradient(#ebe1cd 1px,transparent 1px);background-size:22px 22px}
+main h1{font-weight:900;letter-spacing:-.02em}
+main h2{font-weight:800}
+.card,.kpi,.act,.tcard{border:2px solid var(--line);border-radius:18px;box-shadow:0 3px 0 var(--line);background:#fff}
+.act{transition:transform .14s cubic-bezier(.2,.9,.3,1.4),box-shadow .14s}
+.act:hover{transform:translateY(-3px);border-color:var(--brand2);box-shadow:0 6px 0 var(--brand2)}
+.act .ic{border-radius:14px;box-shadow:0 3px 0 #c8e8dc}
+.kpi b{font-weight:900}
+main button,main .btn{border-width:2px;border-color:var(--line);border-radius:12px;font-weight:700;box-shadow:0 2px 0 var(--line)}
+main button:hover:not(:disabled),main .btn:hover{border-color:#cdbf9f;transform:translateY(-1px)}
+main button:active:not(:disabled),main .btn:active{transform:translateY(2px);box-shadow:none}
+main .pri{background:linear-gradient(180deg,#2fc496,#14a37f);border-color:#14a37f;color:#fff;box-shadow:0 4px 0 #0c6e55}
+main .pri:hover{background:linear-gradient(180deg,#34cc9d,#16ab86);border-color:#14a37f}
+main .pri.danger{background:var(--red);border-color:var(--red);box-shadow:0 4px 0 #7f2010}
+main input[type=text],main input[type=password],main input[type=number],main select,main textarea{border:2px solid var(--line);border-radius:12px}
+main th{background:#f8f3ea;font-weight:800}
+main .chip{border-width:2px}
+main .chip.on{background:var(--brand2);border-color:var(--brand2);color:#fff;box-shadow:0 3px 0 #0c6e55}
+main .note{border:2px solid #f3d58d;border-radius:14px}
+.more .menu{border-radius:16px;border:2px solid var(--line);box-shadow:0 16px 40px rgba(29,36,51,.18)}

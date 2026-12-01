@@ -65,6 +65,39 @@
     badSteps: ['{n} carte(s) du combo ont un souci : elles sont ignorées dans l’aperçu.', '{n} بطاقة في التسلسل فيها مشكلة: تم تجاهلها في المعاينة.'],
     manyTrophies: ['{n} nouveaux trophées : {x}', '{n} كؤوس جديدة: {x}'],
     cardsLbl: ['cartes', 'بطاقات'],
+    // croiser
+    crossBtn: ['Croiser avec un autre fichier', 'المقارنة مع ملف آخر'],
+    crossT: ['Croiser deux fichiers', 'مقارنة ملفين'],
+    crossWith: ['Avec le fichier', 'مع الملف'],
+    crossPick: ['Choisissez le deuxième fichier', 'اختر الملف الثاني'],
+    crossUp: ['Envoyer un fichier', 'إرسال ملف'],
+    keyHere: ['Colonne commune, ici', 'العمود المشترك هنا'],
+    keyThere: ['Colonne commune, dans l’autre', 'العمود المشترك في الآخر'],
+    cmpHere: ['Comparer ici', 'المقارنة هنا'],
+    cmpThere: ['avec, dans l’autre', 'مع، في الآخر'],
+    segBoth: ['Dans les deux', 'في الاثنين'],
+    segA: ['Seulement ici', 'هنا فقط'],
+    segB: ['Seulement dans l’autre', 'في الآخر فقط'],
+    segC: ['Valeurs différentes', 'قيم مختلفة'],
+    segNote: ['Comptés sur les {n} premières lignes de chaque fichier ; le résultat final se calcule sur tout le fichier.', 'محسوبة على أول {n} سطر من كل ملف؛ النتيجة النهائية تُحسب على الملف كله.'],
+    addBoth: ['Garder ceux qui sont dans les deux (avec les colonnes de l’autre)', 'الاحتفاظ بالموجودين في الاثنين (مع أعمدة الآخر)'],
+    addA: ['Garder ceux qui manquent dans l’autre', 'الاحتفاظ بالغائبين عن الآخر'],
+    addB: ['Ouvrir l’autre fichier et garder ceux qui manquent ici', 'فتح الملف الآخر والاحتفاظ بالغائبين هنا'],
+    addC: ['Garder les lignes aux valeurs différentes', 'الاحتفاظ بالأسطر ذات القيم المختلفة'],
+    swapAsk: ['Cela ouvre l’autre fichier comme fichier principal et remplace votre combo. Continuer ?', 'سيفتح هذا الملف الآخر كملف رئيسي ويستبدل تسلسلك. متابعة؟'],
+    noKey: ['Aucune colonne commune trouvée : choisissez-les vous-même.', 'لم يُعثر على عمود مشترك: اخترهما بنفسك.'],
+    close: ['Fermer', 'إغلاق'],
+    here: ['ici', 'هنا'], there: ['autre', 'الآخر'],
+    // colonnes
+    colFilter: ['Filtrer…', 'تصفية…'], colOnly: ['Garder = « {v} »', 'الاحتفاظ بـ = «{v}»'], colNotEmpty: ['Garder les cases remplies', 'الاحتفاظ بالخانات المملوءة'],
+    colAsc: ['Trier A → Z / petit → grand', 'ترتيب تصاعدي'], colDesc: ['Trier Z → A / grand → petit', 'ترتيب تنازلي'], colTrim: ['Enlever les espaces', 'حذف الفراغات'],
+    colRename: ['Renommer…', 'إعادة تسمية…'], colCount: ['Compter chaque valeur', 'عدّ كل قيمة'], colDistinct: ['Valeurs distinctes', 'القيم المختلفة'], colDrop: ['Supprimer la colonne', 'حذف العمود'],
+    colTip: ['Touchez un titre de colonne pour la filtrer, la trier ou la supprimer.', 'المس عنوان عمود لتصفيته أو ترتيبه أو حذفه.'],
+    // mes cartes
+    editCard: ['Modifier ma carte', 'تعديل بطاقتي'], delCard: ['Supprimer ma carte', 'حذف بطاقتي'], delAsk: ['Supprimer la carte « {n} » ?', 'حذف البطاقة «{n}»؟'],
+    cardName: ['Nom', 'الاسم'], cardPic: ['Image', 'الصورة'], cardColor: ['Couleur', 'اللون'], cardSteps: ['Ses cartes', 'بطاقاتها'],
+    useMine: ['Remplacer par mon combo actuel ({n} cartes)', 'استبدالها بتسلسلي الحالي ({n} بطاقات)'], putInCombo: ['Mettre ses cartes dans mon combo', 'وضع بطاقاتها في تسلسلي'],
+    saveBtn: ['Enregistrer', 'حفظ'], cardEdited: ['Carte modifiée.', 'تم تعديل البطاقة.'], cardDeleted: ['Carte supprimée.', 'تم حذف البطاقة.'],
     cardsFound: ['cartes découvertes', 'بطاقة مكتشفة'],
     nextLvl: ['prochain niveau', 'المستوى التالي'],
     maxLvl: ['niveau maximum', 'أعلى مستوى'],
@@ -107,14 +140,14 @@
     groupCount: '🍰', groupSum: '🧺', distinct: '💎', topValues: '🏆', totalRow: '🧾', countAll: '🔢', profile: '🩺', countByYear: '📅', splitByValue: '🗂️',
   };
   const TROPHY_EMOJI = { first: '🎉', ten: '🔟', all: '👑', combo3: '🔥', combo5: '⚡', run1: '📦', run10: '🚚', save1: '⭐', save5: '🌟', xp500: '💪', xp2000: '🦾', cleaner: '🧹', hunter: '🕵️', joiner: '🧩', legend: '🐉' };
-  const emojiFor = c => (c && (CARD_EMOJI[c.id] || (c.custom ? '⭐' : GROUP_EMOJI[c.group]))) || '🃏';
+  const emojiFor = c => (c && (CARD_EMOJI[c.id] || (c.custom ? (c.icon && /[^\x00-\x7f]/.test(c.icon) ? c.icon : '⭐') : GROUP_EMOJI[c.group]))) || '🃏';
   const GROUP_ICON = { clean: 'clean', find: 'search', order: 'log', cols: 'table', calc: 'chart', join: 'cross', sum: 'chart', out: 'download' };
   const iconFor = c => GROUP_ICON[c.group] || 'cards';
 
   const S = {
     files: [], tables: [], saves: [], ds: null, srcId: '', otherId: '', otherDs: null,
     chain: [], undo: [], prog: { xp: 0, level: 'Débutant', used: [], trophies: [] },
-    runs: 0, combos: 0, limit: 2000, el: null, tab: 'for', q: '', focus: -1, errs: {},
+    runs: 0, combos: 0, limit: 2000, el: null, tab: 'for', q: '', focus: -1, errs: {}, cross: null, wantCross: false, names: {},
   };
 
   /* ------------------------------------------------------------- chargement */
@@ -133,6 +166,7 @@
     if (!id) { paint(); return; }
     const r = await A.api('GET', '/game/data?limit=' + S.limit + '&file=' + encodeURIComponent(id));
     S.ds = { cols: r.cols, rows: r.rows, name: r.name };
+    if (S.wantCross) { openCross(); return; }
     paint();
   }
   async function loadOther(id) {
@@ -164,7 +198,7 @@
       const st = S.chain[i]; if (!st || st.off) continue;
       const miss = stepCols(st).find(code => !cur.cols.some(c => c.c === code));
       if (miss) { const nm = (S.ds && S.ds.cols.find(c => c.c === miss) || {}).name || miss; errs[i] = t('missingCol').replace('{x}', nm); continue; }
-      try { cur = C.apply(cur, [st], ctx).ds; } catch (e) { errs[i] = t('stepFail').replace('{x}', e.message); }
+      try { cur = C.apply(cur, [st], ctx).ds; for (const c of cur.cols) S.names[c.c] = c.name; } catch (e) { errs[i] = t('stepFail').replace('{x}', e.message); }
     }
     if (upto == null || upto < 0) S.errs = errs;
     return { ds: cur, err: null, errs };
@@ -199,6 +233,7 @@
             <button id="atopen">${A.icon('upload')}${t('open')}</button>
             <input type="file" id="atfile" hidden accept=".xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.txt,.dbf">
           </div>
+          <button class="crossbtn" id="atcross">⚔️ ${t('crossBtn')}</button>
         </div>
         <section class="combo" id="atcombo"></section>
         <section class="quests" id="atquests"></section>
@@ -279,7 +314,7 @@
       if (v == null || v === '') continue;
       if (p.type === 'col') parts.push(colName(v));
       else if (p.type === 'ocol' || p.type === 'oval') parts.push(colNameIn(S.otherDs, v));
-      else if (p.type === 'cols') parts.push((v || []).length + ' ' + t('cols'));
+      else if (p.type === 'cols') parts.push((v || []).length <= 3 ? (v || []).map(colName).join(', ') : (v || []).length + ' ' + t('cols'));
       else parts.push(String(v).slice(0, 18));
     }
     return parts.join(' · ');
@@ -292,7 +327,7 @@
   function colName(code) {
     if (!S.ds) return code;
     const c = S.ds.cols.find(x => x.c === code);
-    return c ? c.name : code;
+    return c ? c.name : (S.names[code] || code);
   }
 
   // The engine flags repeated values in every column and plays whole-row "Doublons" for each.
@@ -413,7 +448,8 @@
     const dsc = lab(c.desc);
     return `<article class="acard ${c.custom ? 'saved' : ''}${seen ? '' : ' fresh'}" data-id="${A.esc(c.id)}" draggable="true" title="${A.esc(label)}${dsc ? ' — ' + A.esc(dsc) : ''}" style="--c:${c.color || 'var(--brand)'}">
       <span class="art" aria-hidden="true"><span class="emo">${emojiFor(c)}</span></span>
-      ${seen ? '' : `<span class="ribbon" title="${t('fresh')}">${t('newTag')}</span>`}
+      ${seen || c.custom ? '' : `<span class="ribbon" title="${t('fresh')}">${t('newTag')}</span>`}
+      ${c.custom && A.can('agent') ? `<span class="sv-acts"><button data-editsave="${A.esc(c.id.slice(6))}" title="${t('editCard')}">✏️</button><button data-delsave="${A.esc(c.id.slice(6))}" title="${t('delCard')}">🗑</button></span>` : ''}
       <b>${A.esc(label)}</b>${dsc ? `<p>${A.esc(dsc)}</p>` : ''}
     </article>`;
   }
@@ -422,6 +458,7 @@
   function renderPreview() {
     const el = S.el.querySelector('#atpv');
     if (!el) return;
+    if (S.cross && S.ds) { renderCross(el); applyChain(); return; }
     if (!S.ds) {
       el.innerHTML = `<div class="pv-head"><h3>${t('preview')}</h3></div><div class="pv-empty">${t('pickT')}</div>`;
       return;
@@ -449,12 +486,13 @@
       ${focus >= 0 ? `<div class="pv-focus">🔍 ${t('stepView').replace('{n}', focus + 1)} <button id="atfinal">${t('seeFinal')}</button></div>` : ''}
       ${nbad ? `<div class="pv-warn">⚠ ${t('badSteps').replace('{n}', nbad)}</div>` : ''}
       <div class="pv-scroll"><table>
-        <thead><tr><th class="rn">#</th>${ds.cols.map(c => `<th>${newCols.has(c.c) ? '<i class="cdot"></i>' : ''}${A.esc(c.name)}</th>`).join('')}</tr></thead>
+        <thead><tr><th class="rn">#</th>${ds.cols.map(c => `<th><button class="colbtn" data-colmenu="${A.esc(c.c)}" title="${A.esc(t('colTip'))}">${newCols.has(c.c) ? '<i class="cdot"></i>' : ''}${A.esc(c.name)}<span aria-hidden="true">▾</span></button></th>`).join('')}</tr></thead>
         <tbody>${show.map((r, i) => `<tr><td class="rn">${i + 1}</td>${ds.cols.map((c, j) => `<td class="${c.type === 'number' ? 'mono' : ''}">${A.esc(String(r[j] == null ? '' : r[j]).slice(0, 120))}</td>`).join('')}</tr>`).join('')}</tbody>
       </table></div>
       <div class="pv-foot"><span class="note">${t('limitNote').replace('{n}', A.N(S.limit))}</span></div>`;
     const un = el.querySelector('#atundo'); if (un) un.onclick = undo;
     const fi = el.querySelector('#atfinal'); if (fi) fi.onclick = () => { S.focus = -1; paint(); };
+    el.querySelectorAll('[data-colmenu]').forEach(b => b.onclick = e => { e.stopPropagation(); colMenu(b, b.dataset.colmenu, ds); });
     const tb = el.querySelector('#attbl'); if (tb) tb.onclick = makeTable;
   }
 
@@ -471,6 +509,201 @@
       <span class="hb">🏆 <b>${S.prog.trophies.length}</b>/${TROPHIES.length} <i>${t('trophies')}</i></span>`;
     d.querySelector('#atlvlpop').innerHTML = `<h5>${t('trophies')} · ${S.prog.trophies.length}/${TROPHIES.length}</h5>
       <div class="troph">${TROPHIES.map(([id, , fr, ar]) => `<span class="${S.prog.trophies.includes(id) ? 'on' : ''}" title="${A.esc(L() ? ar : fr)}"><em>${S.prog.trophies.includes(id) ? TROPHY_EMOJI[id] || '🏆' : '🔒'}</em><small>${A.esc(L() ? ar : fr)}</small></span>`).join('')}</div>`;
+  }
+
+  /* ------------------------------------------------- titres de colonnes = boutons */
+  function colMenu(anchor, code, ds) {
+    closeColMenu();
+    const col = ds.cols.find(c => c.c === code); if (!col) return;
+    const i = ds.cols.indexOf(col);
+    const counts = new Map(); for (const r of ds.rows) { const v = String(r[i] == null ? '' : r[i]).trim(); if (v) counts.set(v, (counts.get(v) || 0) + 1); }
+    const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const isNum = col.type === 'number', isDate = col.type === 'date';
+    const m = document.createElement('div'); m.className = 'colmenu'; m.id = 'atcolmenu';
+    m.innerHTML = `<div class="cm-h">${A.esc(col.name)}</div>
+      ${top.length ? `<div class="cm-vals">${top.map(([v, n], k) => `<button data-cv="${k}" title="${A.esc(t('colOnly').replace('{v}', v))}">= ${A.esc(v.slice(0, 24))} <small>${A.N(n)}</small></button>`).join('')}</div>` : ''}
+      <button data-ca="filter">🔍 ${t('colFilter')}</button><button data-ca="notEmpty">✅ ${t('colNotEmpty')}</button>
+      <button data-ca="asc">🔼 ${t('colAsc')}</button><button data-ca="desc">🔽 ${t('colDesc')}</button>
+      <button data-ca="trim">🧽 ${t('colTrim')}</button><button data-ca="rename">🏷️ ${t('colRename')}</button>
+      <button data-ca="count">🍰 ${t('colCount')}</button><button data-ca="distinct">💎 ${t('colDistinct')}</button>
+      <button data-ca="drop" class="cm-danger">❌ ${t('colDrop')}</button>`;
+    document.body.appendChild(m);
+    const r = anchor.getBoundingClientRect(), rtl = document.documentElement.dir === 'rtl';
+    const w = Math.min(280, innerWidth - 24);
+    const start = rtl ? Math.max(12, Math.min(innerWidth - r.right, innerWidth - w - 12)) : Math.max(12, Math.min(r.left, innerWidth - w - 12));
+    m.style.insetInlineStart = start + 'px'; m.style.top = Math.min(r.bottom + 6, innerHeight - m.offsetHeight - 12) + 'px'; m.style.width = w + 'px';
+    const add = (card, p) => { closeColMenu(); S.focus = -1; addStep(card, p); };
+    m.onclick = e => {
+      const v = e.target.closest('[data-cv]'); if (v) return add('equals', { col: code, q: top[Number(v.dataset.cv)][0] });
+      const a = e.target.closest('[data-ca]'); if (!a) return;
+      switch (a.dataset.ca) {
+        case 'filter': closeColMenu(); return openCard('contains', { col: code });
+        case 'rename': closeColMenu(); return openCard('renameCol', { col: code, name: col.name });
+        case 'notEmpty': return add('notEmpty', { col: code });
+        case 'asc': return add(isNum ? 'sortNum' : isDate ? 'sortDate' : 'sortAsc', isNum ? { col: code, dir: 'asc' } : { col: code });
+        case 'desc': if (isDate) { add('sortDate', { col: code }); return addStep('reverse', {}); } return add(isNum ? 'sortNum' : 'sortDesc', isNum ? { col: code, dir: 'desc' } : { col: code });
+        case 'trim': return add('trim', { col: code });
+        case 'count': return add('groupCount', { col: code });
+        case 'distinct': return add('distinct', { col: code });
+        case 'drop': return add('dropCols', { list: [code] });
+      }
+    };
+    setTimeout(() => document.addEventListener('click', closeColMenu, { once: true }), 0);
+  }
+  function closeColMenu() { const m = document.getElementById('atcolmenu'); if (m) m.remove(); }
+
+  /* ------------------------------------------------------------- croiser */
+  function openCross() {
+    if (!S.ds) { S.wantCross = true; A.toast(t('needFile')); return; }
+    S.wantCross = false; S.focus = -1;
+    S.cross = { seg: 'both', key: null, cmp: null };
+    paint();
+    const pv = S.el.querySelector('#atpv'); if (pv) pv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function crossCounts(A0, B, x) {
+    const ia = A0.cols.findIndex(c => c.c === x.key.col), ib = B.cols.findIndex(c => c.c === x.key.ocol);
+    const ca = x.cmp ? A0.cols.findIndex(c => c.c === x.cmp.here) : -1, cb = x.cmp ? B.cols.findIndex(c => c.c === x.cmp.there) : -1;
+    const bmap = new Map(); for (const r of B.rows) { const k = C.fold(r[ib]); if (k && !bmap.has(k)) bmap.set(k, r); }
+    const akeys = new Set(); const both = [], onlyA = [], conf = [];
+    for (const r of A0.rows) {
+      const k = C.fold(r[ia]); if (!k) { onlyA.push(r); continue; } akeys.add(k);
+      const m = bmap.get(k);
+      if (!m) { onlyA.push(r); continue; }
+      both.push([r, m]);
+      if (ca >= 0 && cb >= 0 && C.fold(r[ca]) !== C.fold(m[cb])) conf.push([r, m]);
+    }
+    const onlyB = B.rows.filter(r => { const k = C.fold(r[ib]); return !k || !akeys.has(k); });
+    return { both, onlyA, onlyB, conf, ia, ib, ca, cb };
+  }
+  // Shared column = values found in the other file AND unique on both sides (a code, an e-mail), not a repeated name
+  function bestKey(A0, B) {
+    let best = null;
+    const prof = (ds, j, n) => { const v = ds.rows.slice(0, n).map(r => C.fold(r[j])).filter(Boolean); return { v, set: new Set(v) }; };
+    const pb = B.cols.map((c, j) => prof(B, j, 5000));
+    A0.cols.forEach((ca, i) => {
+      const pa = prof(A0, i, 2000); if (pa.v.length < 3) return;
+      const ua = pa.set.size / pa.v.length;
+      B.cols.forEach((cb, j) => {
+        const q = pb[j]; if (q.v.length < 3) return;
+        let hit = 0; for (const v of pa.v) if (q.set.has(v)) hit++;
+        const ratio = hit / pa.v.length; if (ratio < 0.15) return;
+        const sc = ratio * ua * (q.set.size / q.v.length) + (C.fold(ca.name) === C.fold(cb.name) ? 0.02 : 0);
+        if (!best || sc > best.sc) best = { sc, col: ca.c, ocol: cb.c };
+      });
+    });
+    return best;
+  }
+  function renderCross(el) {
+    const x = S.cross, A0 = applyChain().ds || S.ds, B = S.otherDs;
+    const opts = sourceOptions(S.otherId).replace(new RegExp(`<option value="${S.srcId}"[^>]*>[^<]*</option>`), '');
+    let body = '';
+    if (B) {
+      if (!x.key || !A0.cols.some(c => c.c === x.key.col) || !B.cols.some(c => c.c === x.key.ocol)) {
+        const g = bestKey(A0, B); x.key = g ? { col: g.col, ocol: g.ocol } : { col: A0.cols[0].c, ocol: B.cols[0].c }; x.guessed = !!g;
+        const same = A0.cols.find(c => c.c !== x.key.col && B.cols.some(o => o.c !== x.key.ocol && C.fold(o.name) === C.fold(c.name)));
+        x.cmp = same ? { here: same.c, there: B.cols.find(o => o.c !== x.key.ocol && C.fold(o.name) === C.fold(same.name)).c } : null;
+      }
+      const r = crossCounts(A0, B, x);
+      const sel = (id, cols, v, none) => `<select id="${id}">${none ? '<option value="">—</option>' : ''}${cols.map(c => `<option value="${A.esc(c.c)}"${c.c === v ? ' selected' : ''}>${A.esc(c.name)}</option>`).join('')}</select>`;
+      const tile = (seg, n, label, cls) => `<button class="xt ${cls}${x.seg === seg ? ' on' : ''}" data-seg="${seg}"><b>${A.N(n)}</b><span>${label}</span></button>`;
+      const showA = A0.cols.slice(0, 6), showB = B.cols.slice(0, 6);
+      let rows = '', head = '';
+      if (x.seg === 'both') { head = [...showA.map(c => c.name), ...showB.filter(c => c.c !== x.key.ocol).slice(0, 3).map(c => c.name + ' (' + t('there') + ')')]; rows = r.both.slice(0, 150).map(([a, b]) => [...showA.map(c => a[A0.cols.indexOf(c)]), ...showB.filter(c => c.c !== x.key.ocol).slice(0, 3).map(c => b[B.cols.indexOf(c)])]); }
+      else if (x.seg === 'onlyA') { head = showA.map(c => c.name); rows = r.onlyA.slice(0, 150).map(a => showA.map(c => a[A0.cols.indexOf(c)])); }
+      else if (x.seg === 'onlyB') { head = showB.map(c => c.name); rows = r.onlyB.slice(0, 150).map(b => showB.map(c => b[B.cols.indexOf(c)])); }
+      else { head = [A0.cols[r.ia].name, (r.ca >= 0 ? A0.cols[r.ca].name : '') + ' (' + t('here') + ')', (r.cb >= 0 ? B.cols[r.cb].name : '') + ' (' + t('there') + ')']; rows = r.conf.slice(0, 150).map(([a, b]) => [a[r.ia], a[r.ca], b[r.cb]]); }
+      const act = { both: 'addBoth', onlyA: 'addA', onlyB: 'addB', conflicts: 'addC' }[x.seg];
+      body = `<div class="xkeys"><label>${t('keyHere')}${sel('xk1', A0.cols, x.key.col)}</label><label>${t('keyThere')}${sel('xk2', B.cols, x.key.ocol)}</label>
+          <label>${t('cmpHere')}${sel('xc1', A0.cols, x.cmp && x.cmp.here, true)}</label><label>${t('cmpThere')}${sel('xc2', B.cols, x.cmp && x.cmp.there, true)}</label></div>
+        ${x.guessed === false ? `<div class="pv-warn">⚠ ${t('noKey')}</div>` : ''}
+        <div class="xtiles">${tile('both', r.both.length, t('segBoth'), 'g')}${tile('onlyA', r.onlyA.length, t('segA'), 'b')}${tile('onlyB', r.onlyB.length, t('segB'), 'p')}${tile('conflicts', r.conf.length, t('segC'), 'r')}</div>
+        <div class="pv-scroll xscroll"><table><thead><tr><th class="rn">#</th>${head.map(h => `<th>${A.esc(h)}</th>`).join('')}</tr></thead>
+          <tbody>${rows.map((rw, k) => `<tr><td class="rn">${k + 1}</td>${rw.map(v => `<td>${A.esc(String(v == null ? '' : v).slice(0, 80))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <div class="xfoot"><span class="note">${t('segNote').replace('{n}', A.N(S.limit))}</span>
+          <button class="primary" id="xadd" ${(x.seg === 'conflicts' && !x.cmp) || !A.can('agent') ? 'disabled' : ''}>➕ ${t(act)}</button></div>`;
+    } else {
+      body = `<div class="pv-empty xempty">${t('crossPick')}</div>`;
+    }
+    el.innerHTML = `<div class="pv-head xhead"><h3>⚔️ ${t('crossT')}</h3>
+        <label class="xwith">${t('crossWith')}<select id="xsrc"><option value="">${t('crossPick')}</option>${opts}</select></label>
+        <button id="xup">${A.icon('upload')}${t('crossUp')}</button><input type="file" id="xfile" hidden accept=".xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.txt,.dbf">
+        <button class="xclose" id="xclose" title="${t('close')}">✕</button></div>${body}`;
+    const q = s2 => el.querySelector(s2);
+    q('#xclose').onclick = () => { S.cross = null; paint(); };
+    q('#xsrc').onchange = async e => { try { x.key = null; await loadOther(e.target.value); } catch (er) { A.fail(er); } paint(); };
+    q('#xup').onclick = () => q('#xfile').click();
+    q('#xfile').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try { const rr = await A.apiRaw('POST', '/game/open', f, { 'x-filename': encodeURIComponent(f.name) }); const j = JSON.parse(new TextDecoder().decode(rr.body)); await loadLists(); x.key = null; await loadOther('f:' + j.file); paint(); } catch (er) { A.fail(er); }
+    };
+    if (!B) return;
+    el.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { x.seg = b.dataset.seg; paint(); });
+    const upd = () => { x.key = { col: q('#xk1').value, ocol: q('#xk2').value }; x.guessed = true; x.cmp = q('#xc1').value && q('#xc2').value ? { here: q('#xc1').value, there: q('#xc2').value } : null; paint(); };
+    ['#xk1', '#xk2', '#xc1', '#xc2'].forEach(id => { q(id).onchange = upd; });
+    q('#xadd').onclick = () => crossAdd(x, A0);
+  }
+  async function crossAdd(x, A0) {
+    const k = x.key;
+    // the code the engine will give to a column added after the current combo
+    const nextCode = ds => { let n = ds.cols.length; while (ds.cols.some(c => c.c === 'c' + n)) n++; return 'c' + n; };
+    const keepAbsent = (ds, col, ocol) => { const nc = nextCode(ds); return [['present', { col, ocol, name: 'Présent' }], ['equals', { col: nc, q: 'NON' }], ['dropCols', { list: [nc] }]]; };
+    let steps = [];
+    if (x.seg === 'both') steps = [['joinInner', { col: k.col, ocol: k.ocol }]];
+    else if (x.seg === 'onlyA') steps = keepAbsent(A0, k.col, k.ocol);
+    else if (x.seg === 'conflicts') steps = [['conflicts', { col: k.col, ocol: k.ocol, vhere: x.cmp.here, vcol: x.cmp.there }]];
+    else {
+      if (S.chain.length && !(await A.confirmBox(t('swapAsk')))) return;
+      const mainId = S.srcId, otherId = S.otherId;
+      try { await loadSrc(otherId); await loadOther(mainId); } catch (er) { A.fail(er); return; }
+      steps = keepAbsent(S.ds, k.ocol, k.col);
+    }
+    S.cross = null;
+    for (const [card, p] of steps) addStep(card, p);
+  }
+
+  /* ------------------------------------------------------------- mes cartes */
+  const PICS = ['⭐', '🚀', '💡', '🧪', '🛠️', '🍀', '🎯', '🔥', '💎', '🐉', '🦊', '🌈', '📌', '🧭', '🪄', '📦'];
+  const COLORS = ['#0e7a62', '#0ea5e9', '#2f4b8f', '#7a4bb4', '#e0457b', '#b46f00', '#b42318', '#475569'];
+  function editSaved(id) {
+    const sv = S.saves.find(x => String(x.id) === String(id)); if (!sv) return;
+    let chain = typeof sv.chain === 'string' ? JSON.parse(sv.chain) : (sv.chain || []);
+    let pic = sv.icon && /[^\x00-\x7f]/.test(sv.icon) ? sv.icon : '⭐', color = sv.color || COLORS[0];
+    const host = document.createElement('div'); host.className = 'sheet';
+    const draw = () => {
+      host.innerHTML = `<div class="shade"></div><div class="panel-sheet" style="--c:${A.esc(color)}">
+        <div class="sh-head"><span class="sh-art">${pic}</span><div><h3>${t('editCard')}</h3><p>${A.esc(sv.name)}</p></div><button class="sh-x" data-x title="${t('cancel')}">×</button></div>
+        <div class="sh-body">
+          <div class="fld"><label>${t('cardName')}</label><input type="text" id="svn" value="${A.esc(sv.name)}" maxlength="60" dir="auto"></div>
+          <div class="fld"><label>${t('cardPic')}</label><div class="pics">${PICS.map(e => `<button type="button" data-pic="${e}" class="${e === pic ? 'on' : ''}">${e}</button>`).join('')}</div></div>
+          <div class="fld"><label>${t('cardColor')}</label><div class="pics sw">${COLORS.map(c => `<button type="button" data-col="${c}" class="${c === color ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div></div>
+          <div class="fld"><label>${t('cardSteps')} · ${chain.length}</label><div class="steps">${chain.map((st, i) => { const c = C.get(st.card, { saved: S.saves }); return `<div class="step" style="--c:${(c && c.color) || 'var(--brand)'}"><span class="num">${i + 1}</span><span class="se">${emojiFor(c)}</span><div class="txt"><b>${A.esc(c ? lab(c.label) : st.card)}</b><span>${A.esc(stepParams(st, c))}</span></div><div class="ops"><button data-rmstep="${i}" title="${t('remove')}" ${chain.length < 2 ? 'disabled' : ''}>✕</button></div></div>`; }).join('')}</div></div>
+          ${S.chain.length ? `<button class="wide" id="svmine">🔁 ${t('useMine').replace('{n}', S.chain.length)}</button>` : ''}
+          <button class="wide" id="svput">📥 ${t('putInCombo')}</button>
+        </div>
+        <div class="sh-foot"><button class="danger" id="svdel">🗑 ${t('delCard')}</button><span class="sp"></span><button data-x>${t('cancel')}</button><button class="primary" id="svok">${t('saveBtn')}</button></div></div>`;
+    };
+    draw(); document.body.appendChild(host);
+    const close = () => host.remove();
+    host.onclick = async e => {
+      const g = s2 => e.target.closest(s2);
+      if (g('.shade') || g('[data-x]')) return close();
+      const keepName = () => { const n = host.querySelector('#svn'); if (n) sv.name = n.value; };
+      if (g('[data-pic]')) { keepName(); pic = g('[data-pic]').dataset.pic; return draw(); }
+      if (g('[data-col]')) { keepName(); color = g('[data-col]').dataset.col; return draw(); }
+      if (g('[data-rmstep]')) { keepName(); chain.splice(Number(g('[data-rmstep]').dataset.rmstep), 1); return draw(); }
+      if (g('#svmine')) { keepName(); chain = S.chain.filter(s2 => !s2.off).map(s2 => ({ card: s2.card, p: s2.p })); return draw(); }
+      if (g('#svput')) { snapshot(); S.chain = S.chain.concat(chain.map(s2 => ({ card: s2.card, p: JSON.parse(JSON.stringify(s2.p || {})), off: false }))); close(); paint(); return; }
+      if (g('#svdel')) { if (!(await A.confirmBox(t('delAsk').replace('{n}', sv.name), true))) return; try { await A.api('DELETE', '/game/saves/' + sv.id); S.saves = await A.api('GET', '/game/saves'); close(); A.toast(t('cardDeleted'), 'good'); paint(); } catch (er) { A.fail(er); } return; }
+      if (g('#svok')) {
+        const name = host.querySelector('#svn').value.trim(); if (!name) return host.querySelector('#svn').focus();
+        try { await A.api('PUT', '/game/saves/' + sv.id, { name, chain, color, icon: pic }); S.saves = await A.api('GET', '/game/saves'); close(); A.toast(t('cardEdited'), 'good'); paint(); } catch (er) { A.fail(er); }
+      }
+    };
+  }
+  async function deleteSaved(id) {
+    const sv = S.saves.find(x => String(x.id) === String(id)); if (!sv) return;
+    if (!(await A.confirmBox(t('delAsk').replace('{n}', sv.name), true))) return;
+    try { await A.api('DELETE', '/game/saves/' + sv.id); S.saves = await A.api('GET', '/game/saves'); A.toast(t('cardDeleted'), 'good'); paint(); } catch (e) { A.fail(e); }
   }
 
   function paint() {
@@ -670,7 +903,7 @@
     if (name == null) return;
     const colors = ['#0e7a62', '#2f4b8f', '#b46f00', '#7a4bb4', '#b42318'];
     try {
-      await A.api('POST', '/game/saves', { name, chain: S.chain.map(s => ({ card: s.card, p: s.p })), color: colors[S.saves.length % colors.length], icon: 'star' });
+      await A.api('POST', '/game/saves', { name, chain: S.chain.filter(s => !s.off).map(s => ({ card: s.card, p: s.p })), color: colors[S.saves.length % colors.length], icon: PICS[S.saves.length % PICS.length] });
       S.saves = await A.api('GET', '/game/saves');
       S.prog.xp += 25; A.toast(t('saved'), 'good'); saveProg(); paint();
     } catch (e) { A.fail(e); }
@@ -706,8 +939,8 @@
   }
 
   /* --------------------------------------------------------------------- page */
-  async function page(main) {
-    S.el = main;
+  async function page(main, opts) {
+    S.el = main; S.cross = null; S.wantCross = !!(opts && opts.cross);
     await loadLists();
     main.innerHTML = shell();
 
@@ -726,7 +959,12 @@
     sel.onchange = () => loadSrc(sel.value);
 
     const deck = main.querySelector('#atdeck');
-    deck.onclick = e => { const card = e.target.closest('.acard'); if (card) openCard(card.dataset.id); };
+    deck.onclick = e => {
+      const ed = e.target.closest('[data-editsave]'); if (ed) { e.stopPropagation(); return editSaved(ed.dataset.editsave); }
+      const dl = e.target.closest('[data-delsave]'); if (dl) { e.stopPropagation(); return deleteSaved(dl.dataset.delsave); }
+      const card = e.target.closest('.acard'); if (card) openCard(card.dataset.id);
+    };
+    const xb = main.querySelector('#atcross'); if (xb) xb.onclick = openCross;
     deck.addEventListener('dragstart', e => {
       const card = e.target.closest('.acard');
       if (card) e.dataTransfer.setData('text/plain', 'card:' + card.dataset.id);
@@ -743,6 +981,8 @@
     if (!S.srcId && hasSources()) {
       const first = S.files.length ? 'f:' + S.files[0].id : 't:' + S.tables[0].id;
       await loadSrc(first);
+    } else if (S.wantCross && S.ds) {
+      openCross();
     } else {
       paint();
     }

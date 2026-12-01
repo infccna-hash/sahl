@@ -680,6 +680,21 @@ app.post('/api/game/saves', auth('agent'), wrap((req, res) => {
   audit(req.user, 'game_save_card', String(name).slice(0, 60));
   res.json({ id: Number(info.lastInsertRowid) });
 }));
+// edit one of my own cards: name, colour, picture, and/or its list of cards
+app.put('/api/game/saves/:id', auth('agent'), wrap((req, res) => {
+  const old = db.prepare('select * from game_saves where id=? and user=?').get(Number(req.params.id), req.user.id);
+  if (!old) throw new Error('not_found');
+  const { name, chain, color, icon } = req.body || {};
+  if (chain != null && (!Array.isArray(chain) || !chain.length)) throw new Error('bad_save');
+  if (name != null && !String(name).trim()) throw new Error('bad_save');
+  db.prepare('update game_saves set name=?, chain=?, color=?, icon=? where id=?').run(
+    name != null ? String(name).trim().slice(0, 60) : old.name,
+    chain != null ? JSON.stringify(chain.slice(0, 20)) : old.chain,
+    color != null ? String(color).slice(0, 20) : old.color,
+    icon != null ? String(icon).slice(0, 20) : old.icon, old.id);
+  audit(req.user, 'game_edit_card', `${old.name}${name != null && String(name).trim() !== old.name ? ' → ' + String(name).trim().slice(0, 60) : ''}`);
+  res.json({ ok: true });
+}));
 app.delete('/api/game/saves/:id', auth(), (req, res) => {
   db.prepare('delete from game_saves where id=? and user=?').run(Number(req.params.id), req.user.id);
   res.json({ ok: true });

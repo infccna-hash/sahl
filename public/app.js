@@ -121,7 +121,7 @@ function shell(h) {
     <button data-logout>${t('logout')}</button></div></div></header><main id="main"></main>`;
 }
 const routes = [[/^$/, main => window.SahlAtelier.page(main)], [/^atelier$/, main => window.SahlAtelier.page(main)], [/^home$/, pageHome], [/^import$/, pageImport], [/^tables$/, pageTables], [/^t\/(\d+)$/, pageTable], [/^t\/(\d+)\/stats$/, pageStats],
-  [/^stats$/, pageStatsPick], [/^cross$/, pageCross], [/^clean$/, pageClean], [/^queries$/, pageQueries], [/^person$/, pagePerson], [/^person\/(.+)$/, pagePerson], [/^trash$/, pageTrash], [/^users$/, pageUsers], [/^audit$/, pageAudit], [/^account$/, pageAccount]];
+  [/^stats$/, pageStatsPick], [/^cross$/, main => window.SahlAtelier.page(main, { cross: true })], [/^clean$/, pageClean], [/^queries$/, pageQueries], [/^person$/, pagePerson], [/^person\/(.+)$/, pagePerson], [/^trash$/, pageTrash], [/^users$/, pageUsers], [/^audit$/, pageAudit], [/^account$/, pageAccount]];
 const go = h => { if ((location.hash || '#/') === '#/' + h) render(); else location.hash = '#/' + h; };
 window.addEventListener('hashchange', () => render());
 document.addEventListener('click', e => {
