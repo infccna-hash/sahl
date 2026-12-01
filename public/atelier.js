@@ -730,6 +730,10 @@
 
   /* ------------------------------------------------------------- croiser */
   function openCross() {
+    // Croiser now has its own page (several files, links between columns); start it from the current file
+    return A.go('cross' + (S.srcId ? '/' + encodeURIComponent(S.srcId) : ''));
+  }
+  function openCrossPanel() {
     if (!S.ds) { S.wantCross = true; A.toast(t('needFile')); return; }
     S.wantCross = false; S.focus = -1;
     S.cross = { seg: 'both', key: null, cmp: null };

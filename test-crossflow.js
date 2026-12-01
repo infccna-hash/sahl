@@ -1,0 +1,34 @@
+// Combo 1.1 — tests du croisement de plusieurs fichiers (public/shared/crossflow.js). Lancer : node test-crossflow.js
+const F = require('./public/shared/crossflow.js');
+let n = 0, bad = 0; const ok = (name, c, info) => { n++; if (!c) { bad++; console.log('ÉCHEC', name, info || ''); } };
+const ds = (name, cols, rows) => ({ name, cols: cols.map((c, i) => ({ c: 'c' + i, name: c, type: 'text' })), rows });
+const staff = ds('personnel', ['Matricule', 'Nom', 'Email'], [['M1', 'Benali', 'a@x.dz'], ['M2', 'Saidi', 'b@x.dz'], ['M3', 'Hamdi', 'C@X.DZ'], ['M4', 'Kaci', '']]);
+const train = ds('formations', ['E-mail', 'Formation'], [[' a@x.dz', 'Excel'], ['c@x.dz', 'Sécurité'], ['z@x.dz', 'Accueil']]);
+const pay = ds('paie', ['Matricule', 'Salaire', 'Nom'], [['m1', '50000', 'Benali'], ['M2', '61000', 'Saidi'], ['M9', '1', 'X']]);
+const data = { s: staff, t: train, p: pay };
+const L = (a, ca, b, cb, mode) => ({ id: a + b + mode, a, ca, b, cb, mode });
+const col = (d, name) => d.rows.map(r => r[d.cols.findIndex(c => c.name === name)]);
+
+const c = F.counts(staff, 'c2', train, 'c0'); ok('counts', c.both === 2 && c.onlyA === 2 && c.onlyB === 1, JSON.stringify(c));
+const g = F.guess(staff, train); ok('guess picks Email ↔ E-mail', g && g.a === 'c2' && g.b === 'c0', JSON.stringify(g));
+ok('guess picks Matricule ↔ Matricule', (F.guess(staff, pay) || {}).a === 'c0');
+let r = F.run(data, { main: 's', links: [L('s', 'c2', 't', 'c0', 'both')] }).ds;
+ok('both: rows in both + columns', r.rows.length === 2 && col(r, 'Formation').join('|') === 'Excel|Sécurité');
+r = F.run(data, { main: 's', links: [L('s', 'c2', 't', 'c0', 'all')] }).ds;
+ok('all: everyone + infos', r.rows.length === 4 && col(r, 'Formation').join('|') === 'Excel||Sécurité|');
+r = F.run(data, { main: 's', links: [L('s', 'c2', 't', 'c0', 'missing')] }).ds;
+ok('missing', r.rows.length === 2 && col(r, 'Nom').join('|') === 'Saidi|Kaci' && r.cols.length === 3);
+r = F.run(data, { main: 's', links: [L('s', 'c2', 't', 'c0', 'flag')] }).ds;
+ok('flag', col(r, 'Dans formations').join('|') === 'OUI|NON|OUI|NON');
+r = F.run(data, { main: 't', links: [L('s', 'c2', 't', 'c0', 'missing')] }).ds;
+ok('reverse: start from the other file', r.rows.length === 1 && r.rows[0][1] === 'Accueil');
+const three = F.run(data, { main: 's', links: [L('s', 'c2', 't', 'c0', 'all'), L('s', 'c0', 'p', 'c0', 'both')] });
+r = three.ds;
+ok('3 files: chain', r.rows.length === 2 && col(r, 'Salaire').join('|') === '50000|61000' && col(r, 'Formation').join('|') === 'Excel|');
+ok('name clash suffixed', r.cols.some(c => c.name === 'Nom (paie)'));
+ok('origin of columns', r.cols.find(c => c.name === 'Salaire').src === 'p' && r.cols[0].src === 's');
+r = F.run(data, { main: 'p', links: [L('s', 'c2', 't', 'c0', 'all'), L('s', 'c0', 'p', 'c0', 'all')] }).ds;
+ok('chain through a middle file (paie → personnel → formations)', r.rows.length === 3 && col(r, 'Formation').join('|') === 'Excel||');
+const un = F.run(data, { main: 's', links: [L('t', 'c0', 'p', 'c1', 'both')] });
+ok('link not connected to the start is reported', un.steps.some(s => s.unreached) && un.ds.rows.length === 4);
+console.log(`\n=== CROISER : ${n} vérifications, ${bad} échec(s) ===`); process.exit(bad ? 1 : 0);

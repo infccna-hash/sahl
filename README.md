@@ -255,3 +255,15 @@ existantes ne sont pas touchées.
   Les colonnes sont devinées (identifiant, nom, date, montant, catégorie, téléphone, e-mail) et peuvent être changées avant de jouer.
 - Filtre par valeurs comme dans Excel (menu d’une colonne), croisement dans l’Atelier, cartes personnelles modifiables.
 - Test des nouvelles cartes : `node test-cards-plus.js` (113 vérifications).
+
+### Combo 1.1 — page « Croiser » (plusieurs fichiers, en glisser-déposer)
+
+- Menu **Croiser** : un tableau où l’on pose ses fichiers (glisser depuis la liste, ou toucher pour ajouter, jusqu’à 10).
+- On **tire une colonne vers une colonne** d’un autre fichier (ou on touche l’une puis l’autre) : un lien apparaît avec le
+  nombre de lignes en commun. Deux fichiers qui partagent une colonne évidente sont reliés tout seuls (🔗 relie automatiquement).
+- Le fichier **⭐** est le point de départ ; on choisit sur chaque lien : garder ceux qui sont dans les deux, garder tout le
+  monde + ajouter les infos, garder ceux qui manquent, ajouter une colonne OUI / NON. Les liens s’enchaînent (A ↔ B ↔ C).
+- Résultat en direct (colonnes colorées selon leur fichier d’origine), puis **Télécharger Excel**, **Créer une table** ou
+  **Continuer dans l’Atelier**. Le calcul final se fait sur les fichiers entiers (`POST /api/flow/run`, même moteur
+  `public/shared/crossflow.js` que l’aperçu) et chaque export est noté au journal (fichiers, lignes, colonnes).
+- Le tableau est gardé dans le navigateur. Test : `node test-crossflow.js` (13 vérifications).

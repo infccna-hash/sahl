@@ -231,7 +231,7 @@ main .note{border:2px solid #f3d58d;border-radius:14px}
 .top .nav a:hover,.top .more>summary:hover{background:#fff;transform:translateY(-2px);box-shadow:0 5px 0 #eadfca}
 .top .nav a:active,.top .more>summary:active{transform:translateY(2px);box-shadow:none}
 .top .nav a svg,.top .more>summary svg,.more .menu a svg{width:30px;height:30px;padding:6px;border-radius:10px;color:#fff;background:var(--k,#64748b);box-shadow:inset 0 -2px 0 rgba(0,0,0,.15);flex:none}
-.top [data-k=atelier]{--k:#14a37f}.top [data-k=import]{--k:#0ea5e9}.top [data-k=tables]{--k:#8b5cf6}
+.top [data-k=atelier]{--k:#14a37f}.top [data-k=cross]{--k:#e0457b}.top [data-k=import]{--k:#0ea5e9}.top [data-k=tables]{--k:#8b5cf6}
 .top .more>summary{--k:#f59e0b}
 .top .nav a.on,.top .more>summary.on{background:linear-gradient(180deg,#2fc496,#14a37f);border-color:#14a37f;color:#fff;box-shadow:0 4px 0 #0c6e55}
 .top .nav a.on svg,.top .more>summary.on svg{background:rgba(255,255,255,.25);box-shadow:none}
@@ -251,7 +251,7 @@ main .note{border:2px solid #f3d58d;border-radius:14px}
 .top .lo-i{display:none;font-size:18px;line-height:1}
 .top .who button:hover,.top .who a:hover{background:#fff;transform:translateY(-1px)}
 @media (max-width:1250px){.top .who a span{display:none}}
-@media (max-width:960px){
+@media (max-width:1180px){
   .topin{flex-wrap:wrap}
   .logo{order:1}.top .more{order:2}.top .who{order:3}
   .top .nav{order:4;flex:1 1 100%;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
@@ -284,3 +284,9 @@ main .note{border:2px solid #f3d58d;border-radius:14px}
   .top .topin .nav{justify-content:space-between}
 }
 @media (max-width:380px){ .logo span{display:none} .top .topin .nav a{font-size:12.5px;padding-inline-end:7px} }
+@media (max-width:600px){
+  .top .topin .nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .top .topin .nav a{flex-direction:column;justify-content:center;gap:2px;padding:5px 2px;font-size:12px;min-height:52px;text-align:center}
+  [dir=rtl] .top .topin .nav a{padding:5px 2px}
+  .top .topin .nav a svg{width:24px;height:24px;padding:4px}
+}

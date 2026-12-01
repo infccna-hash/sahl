@@ -108,8 +108,8 @@ function setLang(l, save) {
   document.title = t('app') + ' 1.1';
   if (save && S.user) api('PUT', '/me', { lang: LANG }).catch(() => {});
 }
-const NAV = [['atelier', 'cards', 'nav_atelier'], ['import', 'upload', 'nav_files', 'agent'], ['tables', 'table', 'tables']];
-const NAV_MORE = [['home', 'home', 'home'], ['person', 'person', 'person_nav'], ['cross', 'cross', 'cross'], ['clean', 'clean', 'clean', 'agent'], ['stats', 'chart', 'stats'], ['queries', 'bookmark', 'nav_queries'], ['trash', 'trash', 'trash_nav', 'agent'], ['users', 'users', 'users', 'admin'], ['audit', 'log', 'audit', 'admin']];
+const NAV = [['atelier', 'cards', 'nav_atelier'], ['cross', 'cross', 'cross'], ['import', 'upload', 'nav_files', 'agent'], ['tables', 'table', 'tables']];
+const NAV_MORE = [['home', 'home', 'home'], ['person', 'person', 'person_nav'], ['clean', 'clean', 'clean', 'agent'], ['stats', 'chart', 'stats'], ['queries', 'bookmark', 'nav_queries'], ['trash', 'trash', 'trash_nav', 'agent'], ['users', 'users', 'users', 'admin'], ['audit', 'log', 'audit', 'admin']];
 function shell(h) {
   const cur = h.startsWith('t/') ? (h.endsWith('/stats') ? 'stats' : 'tables') : h.split('/')[0];
   return `<header class="top"><div class="topin"><a class="logo" href="#/"><span class="lg-ic" aria-hidden="true">🃏</span><b>${t('app')}</b><span>1.1</span></a>
@@ -121,7 +121,7 @@ function shell(h) {
     <button data-logout title="${t('logout')}"><span class="lo-t">${t('logout')}</span><span class="lo-i" aria-hidden="true">⏻</span></button></div></div></header><main id="main"></main>`;
 }
 const routes = [[/^$/, main => window.SahlAtelier.page(main)], [/^atelier$/, main => window.SahlAtelier.page(main)], [/^home$/, pageHome], [/^import$/, pageImport], [/^tables$/, pageTables], [/^t\/(\d+)$/, pageTable], [/^t\/(\d+)\/stats$/, pageStats],
-  [/^stats$/, pageStatsPick], [/^cross$/, main => window.SahlAtelier.page(main, { cross: true })], [/^clean$/, pageClean], [/^queries$/, pageQueries], [/^person$/, pagePerson], [/^person\/(.+)$/, pagePerson], [/^trash$/, pageTrash], [/^users$/, pageUsers], [/^audit$/, pageAudit], [/^account$/, pageAccount]];
+  [/^stats$/, pageStatsPick], [/^cross(?:\/(.+))?$/, (main, pre) => window.SahlCrossPage.page(main, pre ? decodeURIComponent(pre) : null)], [/^clean$/, pageClean], [/^queries$/, pageQueries], [/^person$/, pagePerson], [/^person\/(.+)$/, pagePerson], [/^trash$/, pageTrash], [/^users$/, pageUsers], [/^audit$/, pageAudit], [/^account$/, pageAccount]];
 const go = h => { if ((location.hash || '#/') === '#/' + h) render(); else location.hash = '#/' + h; };
 window.addEventListener('hashchange', () => render());
 document.addEventListener('click', e => {
