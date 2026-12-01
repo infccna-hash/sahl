@@ -68,9 +68,13 @@ function fileRow(id, userId, isAdmin) {
 }
 
 /** Lit un fichier en jeu de données. limit = 0 → fichier entier. */
-function dataset(fileId, limit) {
+function dataset(fileId, limit, user) {
   const f = db.prepare('select * from game_files where id=?').get(fileId);
-  if (!f) throw new Error('fichier inconnu');
+  // Un identifiant de fichier vient du client : sans ce contrôle, un utilisateur pouvait
+  // lire le fichier d'un autre en changeant le numéro. Même message qu'un fichier absent.
+  if (!f || (user && user.role !== 'admin' && f.user != null && Number(f.user) !== Number(user.id))) {
+    const e = new Error('fichier inconnu'); e.status = 404; throw e;
+  }
   const opts = { cellDates: true, raw: false };
   if (limit) opts.sheetRows = limit + 1;
   const wb = isCsvName(f.name || f.path)

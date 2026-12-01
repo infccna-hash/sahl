@@ -88,7 +88,7 @@ const auth = (role) => (req, res, next) => {
   if (role && rank[req.user.role] < rank[role]) return res.status(403).json({ error: 'role' });
   next();
 };
-const wrap = fn => async (req, res) => { try { await fn(req, res); } catch (e) { if (!/^[a-z_]+$/.test(e.message || '')) console.error(e); if (!res.headersSent) res.status(400).json({ error: e.message || 'error' }); } };
+const wrap = fn => async (req, res) => { try { await fn(req, res); } catch (e) { if (!/^[a-z_]+$/.test(e.message || '')) console.error(e);    if (!res.headersSent) res.status(e.status || 400).json({ error: e.message || 'error' }); } };
 
 const ipFails = new Map();
 app.get('/api/state', (req, res) => res.json({ setup: db.prepare('select count(*) n from users').get().n === 0, user: pub(req.user) }));
@@ -235,6 +235,16 @@ app.get('/api/overview', auth(), (req, res) => {
 
 /* ---------- tables ---------- */
 const getMeta = (id) => { const m = meta(id); if (!m) throw new Error('not_found'); return m; };
+// Une table appartient à celui qui l'a créée. Sans ce garde-fou, l'identifiant étant un
+// simple numéro, n'importe quel compte lisait n'importe quelle table. Les tables sans
+// créateur (imports anciens) restent lisibles par tous, comme avant.
+app.use('/api/tables/:id', (req, res, next) => {
+  if (!req.user) return next(); // l'authentification de la route répondra
+  const m = meta(req.params.id);
+  if (!m) return res.status(404).json({ error: 'not_found' });
+  if (req.user.role !== 'admin' && m.created_by != null && Number(m.created_by) !== Number(req.user.id)) return res.status(404).json({ error: 'not_found' });
+  next();
+});
 app.get('/api/tables', auth(), (req, res) => res.json(allMeta()));
 app.get('/api/tables/:id', auth(), wrap((req, res) => res.json(getMeta(req.params.id))));
 app.put('/api/tables/:id', auth('agent'), wrap((req, res) => {
@@ -615,8 +625,12 @@ app.post('/api/export', auth(), wrap((req, res) => {
 
 /* ============================== ATELIER : cartes d'action ================= */
 // Convertit une table enregistrée en jeu de données (même forme que le navigateur).
-function tableDataset(id, limit) {
+function tableDataset(id, limit, user) {
   const m = getMeta(id);
+  // Même règle que pour les fichiers : une table d'un autre utilisateur est introuvable.
+  if (user && user.role !== 'admin' && m.created_by != null && Number(m.created_by) !== Number(user.id)) {
+    const e = new Error('not_found'); e.status = 404; throw e;
+  }
   const rows = db.prepare(`select ${m.cols.map(c => c.c).join(',')} from ${T(id)} limit ?`).all(limit || 1e9);
   return { cols: m.cols.map(c => ({ c: c.c, name: c.name, type: c.type })), rows: rows.map(r => m.cols.map(c => (r[c.c] == null ? '' : r[c.c]))), name: m.name };
 }
@@ -646,7 +660,7 @@ app.get('/api/game/files', auth(), (req, res) => res.json(GAME.listFiles(req.use
 app.get('/api/game/data', auth(), wrap((req, res) => {
   const limit = Math.min(5000, Math.max(50, Number(req.query.limit) || 2000));
   const src = String(req.query.file || '');
-  const ds = src.startsWith('t:') ? tableDataset(Number(src.slice(2)), limit) : GAME.dataset(src.replace(/^f:/, ''), limit);
+  const ds = src.startsWith('t:') ? tableDataset(Number(src.slice(2)), limit, req.user) : GAME.dataset(src.replace(/^f:/, ''), limit, req.user);
   res.json({ cols: ds.cols, rows: ds.rows, name: ds.name, limit });
 }));
 app.post('/api/game/run', auth('agent'), wrap((req, res) => {
@@ -654,11 +668,11 @@ app.post('/api/game/run', auth('agent'), wrap((req, res) => {
   if (!Array.isArray(chain) || chain.length > 40) throw new Error('bad_chain');
   const saved = savedCards(req.user.id);
   let ds;
-  if (String(file || '').startsWith('t:')) ds = tableDataset(Number(String(file).slice(2)), 0);
-  else ds = GAME.dataset(String(file || '').replace(/^f:/, ''), 0);
+  if (String(file || '').startsWith('t:')) ds = tableDataset(Number(String(file).slice(2)), 0, req.user);
+  else ds = GAME.dataset(String(file || '').replace(/^f:/, ''), 0, req.user);
   if (!ds.cols.length) throw new Error('empty_source');
   let otherDs = null;
-  if (other) otherDs = String(other).startsWith('t:') ? tableDataset(Number(String(other).slice(2)), 0) : GAME.dataset(String(other).replace(/^f:/, ''), 0);
+  if (other) otherDs = String(other).startsWith('t:') ? tableDataset(Number(String(other).slice(2)), 0, req.user) : GAME.dataset(String(other).replace(/^f:/, ''), 0, req.user);
   const ctx = { other: () => otherDs, preview: false, saved };
   const out = CARDS.apply(ds, chain, ctx).ds;
 
@@ -683,7 +697,7 @@ app.post('/api/flow/run', auth('agent'), wrap((req, res) => {
   const data = {};
   for (const id of nodes) {
     const sid = String(id);
-    data[sid] = sid.startsWith('t:') ? tableDataset(Number(sid.slice(2)), 0) : GAME.dataset(sid.replace(/^f:/, ''), 0);
+    data[sid] = sid.startsWith('t:') ? tableDataset(Number(sid.slice(2)), 0, req.user) : GAME.dataset(sid.replace(/^f:/, ''), 0, req.user);
   }
   const out = FLOW.run(data, { main: String(main), links: links.map((l, i) => ({ id: String(l.id || i), a: String(l.a), ca: String(l.ca), b: String(l.b), cb: String(l.cb), mode: String(l.mode || 'both') })) }).ds;
   const what = `${nodes.map(id => data[id].name).join(' × ')} : ${out.rows.length} lignes, colonnes : ${out.cols.map(c => c.name).join(', ').slice(0, 300)}`;
