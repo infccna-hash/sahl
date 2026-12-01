@@ -618,6 +618,11 @@ function tableDataset(id, limit) {
   const rows = db.prepare(`select ${m.cols.map(c => c.c).join(',')} from ${T(id)} limit ?`).all(limit || 1e9);
   return { cols: m.cols.map(c => ({ c: c.c, name: c.name, type: c.type })), rows: rows.map(r => m.cols.map(c => (r[c.c] == null ? '' : r[c.c]))), name: m.name };
 }
+// La couleur d'une carte enregistrée finit dans un attribut style : on n'accepte qu'un hexadécimal.
+function safeColor(v) {
+  const s = String(v == null ? '' : v).trim();
+  return /^#[0-9a-f]{3,8}$/i.test(s) ? s : '#a855f7';
+}
 function savedCards(userId) {
   return db.prepare('select id,name,chain,color,icon from game_saves where user=? order by created desc limit 100').all(userId);
 }
@@ -661,12 +666,12 @@ app.post('/api/game/run', auth('agent'), wrap((req, res) => {
     const tid = D.createTable(String(toTable || name || 'Atelier').slice(0, 120), 'atelier', out.cols.map(c => ({ name: c.name, type: c.type })), null, req.user.id);
     D.insertRows(tid, out.cols.map(c => c.c), null, out.rows.map(r => r.map(v => (v == null ? '' : v))));
     D.refreshCount(tid);
-    audit(req.user, 'game_table', `${name || ''} ${out.rows.length} rows`);
+    audit(req.user, 'game_table', `${name || ''} ← ${ds.name || file} : ${out.rows.length} lignes, colonnes : ${out.cols.map(c => c.name).join(', ').slice(0, 300)}`);
     return res.json({ table: tid, rows: out.rows.length, cols: out.cols.length });
   }
   const r = GAME.buildOutput(out, { name: name || 'atelier', format });
   res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(r.filename)}`, 'X-Rows': String(out.rows.length), 'X-Format': r.format });
-  audit(req.user, 'game_run', `${chain.length} cartes, ${out.rows.length} lignes`);
+  audit(req.user, 'game_run', `export ${r.filename} ← ${ds.name || file} : ${chain.length} cartes, ${out.rows.length} lignes, colonnes : ${out.cols.map(c => c.name).join(', ').slice(0, 300)}`);
   res.send(r.buffer);
 }));
 app.get('/api/game/saves', auth(), (req, res) => res.json(savedCards(req.user.id)));
@@ -676,9 +681,24 @@ app.post('/api/game/saves', auth('agent'), wrap((req, res) => {
   const n = db.prepare('select count(*) c from game_saves where user=?').get(req.user.id).c;
   if (n >= 60) return res.status(409).json({ error: 'too_many_saves' });
   const info = db.prepare('insert into game_saves(name,chain,color,icon,user,created) values(?,?,?,?,?,?)')
-    .run(String(name).slice(0, 60), JSON.stringify(chain.slice(0, 20)), String(color || '#a855f7').slice(0, 20), String(icon || 'star').slice(0, 20), req.user.id, now());
+    .run(String(name).slice(0, 60), JSON.stringify(chain.slice(0, 20)), safeColor(color), String(icon || 'star').slice(0, 20), req.user.id, now());
   audit(req.user, 'game_save_card', String(name).slice(0, 60));
   res.json({ id: Number(info.lastInsertRowid) });
+}));
+// edit one of my own cards: name, colour, picture, and/or its list of cards
+app.put('/api/game/saves/:id', auth('agent'), wrap((req, res) => {
+  const old = db.prepare('select * from game_saves where id=? and user=?').get(Number(req.params.id), req.user.id);
+  if (!old) throw new Error('not_found');
+  const { name, chain, color, icon } = req.body || {};
+  if (chain != null && (!Array.isArray(chain) || !chain.length)) throw new Error('bad_save');
+  if (name != null && !String(name).trim()) throw new Error('bad_save');
+  db.prepare('update game_saves set name=?, chain=?, color=?, icon=? where id=?').run(
+    name != null ? String(name).trim().slice(0, 60) : old.name,
+    chain != null ? JSON.stringify(chain.slice(0, 20)) : old.chain,
+    color != null ? safeColor(color) : old.color,
+    icon != null ? String(icon).slice(0, 20) : old.icon, old.id);
+  audit(req.user, 'game_edit_card', `${old.name}${name != null && String(name).trim() !== old.name ? ' → ' + String(name).trim().slice(0, 60) : ''}`);
+  res.json({ ok: true });
 }));
 app.delete('/api/game/saves/:id', auth(), (req, res) => {
   db.prepare('delete from game_saves where id=? and user=?').run(Number(req.params.id), req.user.id);
@@ -738,6 +758,6 @@ app.get(/^\/(?!api).*/, (req, res) => res.sendFile(path.join(__dirname, '..', 'p
 if (require.main === module) {
   SAFE.startDailyBackup();
   setInterval(() => { try { pruneAudit(Number(process.env.AUDIT_KEEP_DAYS || 365)); } catch (e) { /* never fatal */ } }, 24 * 3600e3).unref();
-  app.listen(PORT, () => console.log(`Sahl running on http://localhost:${PORT}`));
+  app.listen(PORT, () => console.log(`Combo 1.1 running on http://localhost:${PORT}`));
 }
 module.exports = app;

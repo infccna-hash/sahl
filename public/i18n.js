@@ -1,6 +1,6 @@
 // French / Arabic wording. Each entry: key: [fr, ar]. Use {name} for values.
 window.I18N = {
-  app: ['Sahl', 'سهل'],
+  app: ['Combo', 'كومبو'],
   tagline: ['Vos fichiers, simplement', 'ملفاتك ببساطة'],
   home: ['Accueil', 'الرئيسية'], tables: ['Mes tables', 'جداولي'], import: ['Importer', 'استيراد'],
   cross: ['Croiser', 'مقارنة'], clean: ['Nettoyer', 'تنظيف'], queries: ['Recherches enregistrées', 'عمليات البحث المحفوظة'],

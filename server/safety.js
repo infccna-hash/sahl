@@ -95,7 +95,23 @@ function backupNow() {
   fs.readdirSync(dir()).filter(f => /^sahl-.*\.db$/.test(f)).sort().reverse().slice(keep)
     .forEach(f => { try { fs.rmSync(path.join(dir(), f)); } catch (e) { /* ignore */ } });
   const st = fs.statSync(out);
-  return { file: path.basename(out), at: st.mtimeMs, bytes: st.size };
+  return { file: path.basename(out), at: st.mtimeMs, bytes: st.size, copy: copyOffsite(out, keep) };
+}
+
+// Second copy on another disk / NAS (BACKUP_COPY_DIR), so a dead disk does not take the backups with it.
+function copyOffsite(file, keep) {
+  const to = process.env.BACKUP_COPY_DIR;
+  if (!to) return null;
+  try {
+    fs.mkdirSync(to, { recursive: true });
+    fs.copyFileSync(file, path.join(to, path.basename(file)));
+    fs.readdirSync(to).filter(f => /^sahl-.*\.db$/.test(f)).sort().reverse().slice(keep)
+      .forEach(f => { try { fs.rmSync(path.join(to, f)); } catch (e) { /* ignore */ } });
+    return 'ok';
+  } catch (e) {
+    console.error('BACKUP_COPY_DIR copy failed:', e.message);
+    return 'failed: ' + e.message;
+  }
 }
 
 function lastBackup() {
