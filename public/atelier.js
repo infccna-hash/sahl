@@ -200,7 +200,7 @@
         <span class="num">${i + 1}</span>
         <div class="txt"><b>${A.esc(label)}</b>${sub ? `<span>${A.esc(sub)}</span>` : ''}</div>
         <div class="ops">
-          <button data-off="${i}" title="${st.off ? t('resume') : t('pause')}">${st.off ? '▶' : '⏸'}</button>
+          <button data-off="${i}" title="${st.off ? t('resume') : t('pause')}">${st.off ? '▶' : '❚❚'}</button>
           <button data-del="${i}" title="${t('remove')}">${A.icon('x')}</button>
         </div></div>`;
     }).join('');
@@ -238,12 +238,35 @@
     return c ? c.name : code;
   }
 
+  // Le moteur signale les valeurs répétées de chaque colonne et joue « Doublons » (ligne entière)
+  // pour chacune : dans une colonne de catégorie c'est normal et ça ne supprime rien. On ne garde
+  // donc un doublon que pour une colonne qui ressemble à un identifiant (>=90% de valeurs uniques),
+  // et on joue « Doublons sur une colonne » sur cette colonne.
+  function tidySuggest(list) {
+    const out = [];
+    for (const s of list) {
+      if (s.card !== 'dedupe') { out.push(s); continue; }
+      if (!S.ds || !s.col) continue;
+      const i = S.ds.cols.findIndex(c => c.c === s.col.c);
+      if (i < 0) continue;
+      const vals = S.ds.rows.slice(0, 500).map(r => r[i]).filter(v => v != null && String(v).trim() !== '');
+      const distinct = new Set(vals.map(v => C.fold(v))).size;
+      // un identifiant n'a pas d'espace : « Agent 5 » est un nom, le dédupliquer supprimerait
+      // une vraie personne qui porte le même nom.
+      const tokenRatio = vals.filter(v => !/\s/.test(String(v).trim())).length / vals.length;
+      if (vals.length >= 5 && distinct >= vals.length * 0.9 && tokenRatio >= 0.9) {
+        out.push({ ...s, card: 'dedupeCol', p: { col: s.col.c } });
+      }
+    }
+    return out;
+  }
+
   function renderSuggest() {
     const el = S.el.querySelector('#atsugg');
     if (!el) return;
     const head = `<h4>${t('suggest')}</h4>`;
     if (!S.ds) { el.innerHTML = head + `<div class="sg-none">${t('noSuggest')}</div>`; return; }
-    const sugs = C.suggest(S.ds).slice(0, 6);
+    const sugs = tidySuggest(C.suggest(S.ds)).slice(0, 6);
     el.innerHTML = head + (sugs.length
       ? `<div class="sg">${sugs.map((s, i) => {
         const c = C.get(s.card);
