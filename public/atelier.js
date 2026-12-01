@@ -89,7 +89,16 @@
     close: ['Fermer', 'إغلاق'],
     here: ['ici', 'هنا'], there: ['autre', 'الآخر'],
     // colonnes
-    colFilter: ['Filtrer…', 'تصفية…'], colOnly: ['Garder = « {v} »', 'الاحتفاظ بـ = «{v}»'], colNotEmpty: ['Garder les cases remplies', 'الاحتفاظ بالخانات المملوءة'],
+    colFilter: ['Filtrer par valeur…', 'تصفية حسب القيمة…'],
+    fvT: ['Filtrer « {c} »', 'تصفية «{c}»'], fvSub: ['Cochez les valeurs à garder (ou à enlever).', 'حدّد القيم المراد الاحتفاظ بها (أو حذفها).'],
+    fvSearch: ['Chercher une valeur…', 'ابحث عن قيمة…'], fvAll: ['Tout cocher', 'تحديد الكل'], fvNone: ['Tout décocher', 'إلغاء الكل'],
+    fvKeep: ['Garder les cochées ({n})', 'الاحتفاظ بالمحدّدة ({n})'], fvDrop: ['Enlever les cochées', 'حذف المحدّدة'],
+    fvEmpty: ['(vide)', '(فارغ)'], fvMore: ['Autres filtres : contient, commence par, entre…', 'تصفيات أخرى: يحتوي، يبدأ بـ، بين…'],
+    fvSample: ['Valeurs trouvées dans les {n} premières lignes ; le filtre s’applique à tout le fichier.', 'القيم الموجودة في أول {n} سطر؛ التصفية تُطبّق على الملف كله.'],
+    fvDistinct: ['{n} valeurs différentes', '{n} قيمة مختلفة'], fvShown: ['{n} affichées — cherchez pour voir les autres', '{n} معروضة — ابحث لرؤية البقية'],
+    fvNot: ['sauf', 'ما عدا'],
+    fvLabel: ['Filtre par valeurs', 'تصفية حسب القيم'],
+    fvAlso: ['aussi écrit : {x}', 'مكتوبة أيضاً: {x}'], colOnly: ['Garder = « {v} »', 'الاحتفاظ بـ = «{v}»'], colNotEmpty: ['Garder les cases remplies', 'الاحتفاظ بالخانات المملوءة'],
     colAsc: ['Trier A → Z / petit → grand', 'ترتيب تصاعدي'], colDesc: ['Trier Z → A / grand → petit', 'ترتيب تنازلي'], colTrim: ['Enlever les espaces', 'حذف الفراغات'],
     colRename: ['Renommer…', 'إعادة تسمية…'], colCount: ['Compter chaque valeur', 'عدّ كل قيمة'], colDistinct: ['Valeurs distinctes', 'القيم المختلفة'], colDrop: ['Supprimer la colonne', 'حذف العمود'],
     colTip: ['Touchez un titre de colonne pour la filtrer, la trier ou la supprimer.', 'المس عنوان عمود لتصفيته أو ترتيبه أو حذفه.'],
@@ -281,7 +290,7 @@
     const cards = deckCards();
     const rows = S.chain.map((st, i) => {
       const c = cards.find(x => x.id === st.card);
-      const label = c ? lab(c.label) || c.label.fr : st.card;
+      const label = st.card === 'regex' && st.p && Array.isArray(st.p._vals) ? '🔍 ' + t('fvLabel') : c ? lab(c.label) || c.label.fr : st.card;
       const sub = stepParams(st, c);
       const er = S.errs[i];
       return `<div class="step ${st.off ? 'off' : ''}${er ? ' err' : ''}${S.focus === i ? ' focus' : ''}" draggable="true" data-i="${i}" data-view="${i}" style="--c:${(c && c.color) || 'var(--brand)'}" title="${A.esc(t('stepHint'))}">
@@ -308,6 +317,10 @@
 
   function stepParams(st, c) {
     if (!c || !paramsOf(c).length) return '';
+    if (st.card === 'regex' && st.p && Array.isArray(st.p._vals)) {
+      const vs = st.p._vals.map(v => v === '' ? t('fvEmpty') : v);
+      return `${colName(st.p.col)} · ${st.p._not ? t('fvNot') + ' ' : ''}${vs.slice(0, 3).join(', ')}${vs.length > 3 ? ' +' + (vs.length - 3) : ''}`;
+    }
     const parts = [];
     for (const p of paramsOf(c)) {
       const v = st.p && st.p[p.k];
@@ -537,7 +550,7 @@
       const v = e.target.closest('[data-cv]'); if (v) return add('equals', { col: code, q: top[Number(v.dataset.cv)][0] });
       const a = e.target.closest('[data-ca]'); if (!a) return;
       switch (a.dataset.ca) {
-        case 'filter': closeColMenu(); return openCard('contains', { col: code });
+        case 'filter': closeColMenu(); return valuePicker(code, ds);
         case 'rename': closeColMenu(); return openCard('renameCol', { col: code, name: col.name });
         case 'notEmpty': return add('notEmpty', { col: code });
         case 'asc': return add(isNum ? 'sortNum' : isDate ? 'sortDate' : 'sortAsc', isNum ? { col: code, dir: 'asc' } : { col: code });
@@ -549,6 +562,63 @@
       }
     };
     setTimeout(() => document.addEventListener('click', closeColMenu, { once: true }), 0);
+  }
+  /* ---------------------- filtre par valeurs, comme le filtre d'Excel */
+  const reEsc = v => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  function valuePicker(code, ds) {
+    const col = ds.cols.find(c => c.c === code); if (!col) return;
+    const i = ds.cols.indexOf(col);
+    // one line per value; spellings that differ only by capitals or spaces are the same value for the filter
+    const g = new Map(); // key -> { n, spell: Map(spelling -> count) } ; '' = empty cells
+    for (const r of ds.rows) {
+      const raw = String(r[i] == null ? '' : r[i]).trim().replace(/\s+/g, ' '), k = raw.toLowerCase();
+      const e = g.get(k) || { n: 0, spell: new Map() }; e.n++; e.spell.set(raw, (e.spell.get(raw) || 0) + 1); g.set(k, e);
+    }
+    const label = new Map(), also = new Map(), m = new Map();
+    for (const [k, e] of g) { const sp = [...e.spell].sort((a, b) => b[1] - a[1]).map(x => x[0]); label.set(k, sp[0]); also.set(k, sp.slice(1)); m.set(k, e.n); }
+    const all = [...m].sort((a, b) => b[1] - a[1] || label.get(a[0]).localeCompare(label.get(b[0]), 'fr', { numeric: true }));
+    const max = all.length ? all[0][1] : 1, total = ds.rows.length || 1;
+    const picked = new Set(); let q = '';
+    const host = document.createElement('div'); host.className = 'sheet';
+    host.innerHTML = `<div class="shade"></div><div class="panel-sheet" style="--c:#8b5cf6">
+      <div class="sh-head"><span class="sh-art">🔍</span><div><h3>${A.esc(t('fvT').replace('{c}', col.name))}</h3><p>${t('fvSub')}</p></div><button class="sh-x" data-x title="${t('cancel')}">×</button></div>
+      <div class="sh-body">
+        <div class="fv-top"><input type="search" id="fvq" placeholder="${A.esc(t('fvSearch'))}" dir="auto"><button type="button" id="fvall">${t('fvAll')}</button><button type="button" id="fvnone">${t('fvNone')}</button></div>
+        <div class="fv-info" id="fvinfo"></div>
+        <div class="fv-list" id="fvlist"></div>
+        ${S.ds && S.ds.rows.length >= S.limit ? `<p class="fv-note">${t('fvSample').replace('{n}', A.N(S.limit))}</p>` : ''}
+        <button type="button" class="fv-more" id="fvmore">${t('fvMore')}</button>
+      </div>
+      <div class="sh-foot"><button type="button" id="fvdrop" disabled>${t('fvDrop')}</button><button type="button" class="primary" id="fvkeep" disabled></button></div></div>`;
+    document.body.appendChild(host);
+    const $h = s2 => host.querySelector(s2);
+    const shown = () => all.filter(([v]) => !q || (v || t('fvEmpty').toLowerCase()).includes(q));
+    const draw = () => {
+      const list = shown(), lim = list.slice(0, 300);
+      $h('#fvlist').innerHTML = lim.map(([v, n]) => `<label class="fv-row${picked.has(v) ? ' on' : ''}"><input type="checkbox" data-v="${A.esc(v)}" ${picked.has(v) ? 'checked' : ''}>
+        <span class="fv-v${v === '' ? ' fv-none' : ''}">${A.esc(v === '' ? t('fvEmpty') : label.get(v))}${also.get(v).length ? `<small>${A.esc(t('fvAlso').replace('{x}', also.get(v).slice(0, 3).join(', ')))}</small>` : ''}</span><span class="fv-bar"><i style="width:${Math.max(3, Math.round(n / max * 100))}%"></i></span><span class="fv-n">${A.N(n)} · ${Math.round(n / total * 100)}%</span></label>`).join('');
+      $h('#fvinfo').textContent = t('fvDistinct').replace('{n}', A.N(all.length)) + (list.length > lim.length ? ' · ' + t('fvShown').replace('{n}', lim.length) : '');
+      const n = [...picked].reduce((s2, v) => s2 + (m.get(v) || 0), 0);
+      $h('#fvkeep').textContent = '✅ ' + t('fvKeep').replace('{n}', A.N(n) + ' ' + t('rows'));
+      $h('#fvkeep').disabled = $h('#fvdrop').disabled = !picked.size;
+    };
+    draw();
+    const close = () => host.remove();
+    $h('#fvq').oninput = e => { q = e.target.value.trim().toLowerCase(); draw(); };
+    $h('#fvlist').onchange = e => { const v = e.target.dataset.v; if (v == null) return; e.target.checked ? picked.add(v) : picked.delete(v); draw(); };
+    $h('#fvall').onclick = () => { shown().forEach(([v]) => picked.add(v)); draw(); };
+    $h('#fvnone').onclick = () => { picked.clear(); draw(); };
+    $h('#fvmore').onclick = () => { close(); openCard('contains', { col: code }); };
+    const apply = not => {
+      const vals = all.map(x => x[0]).filter(v => picked.has(v)).map(k => label.get(k));
+      const alts = vals.map(v => (v === '' ? '' : reEsc(v))).join('|');
+      const re = not ? `^(?!\\s*(?:${alts})\\s*$)` : `^\\s*(?:${alts})\\s*$`;
+      close(); S.focus = -1; addStep('regex', { col: code, re, _vals: vals, _not: !!not });
+    };
+    $h('#fvkeep').onclick = () => apply(false);
+    $h('#fvdrop').onclick = () => apply(true);
+    host.onclick = e => { if (e.target.closest('.shade') || e.target.closest('[data-x]')) close(); };
+    setTimeout(() => $h('#fvq').focus(), 50);
   }
   function closeColMenu() { const m = document.getElementById('atcolmenu'); if (m) m.remove(); }
 

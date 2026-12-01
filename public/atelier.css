@@ -388,3 +388,25 @@ body:has(.at) { background: var(--bg, #fbf7ef); background-color: #fbf7ef; backg
 .sh-body .steps .step { cursor: default; animation: none; }
 .sh-foot .danger { color: #b42318; border-color: #f3c3bb; background: #fff6f5; }
 .sh-foot .sp { flex: 1; }
+
+/* ---------------------------------------- filtre par valeurs (comme Excel) */
+.fv-top { display: flex; gap: 6px; flex-wrap: wrap; }
+.fv-top input { flex: 1 1 180px; min-height: 42px; font-size: 15px; padding: 8px 12px; border: 2px solid #e9e1d2; border-radius: 12px; }
+.fv-top button { min-height: 42px; padding: 6px 12px; font-size: 13px; font-weight: 700; border: 2px solid #e9e1d2; border-radius: 12px; background: #fff; cursor: pointer; }
+.fv-info { font-size: 12px; color: #6b6457; font-weight: 600; }
+.fv-list { display: grid; gap: 4px; max-height: 52vh; overflow: auto; padding: 2px; }
+.fv-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 80px auto; gap: 10px; align-items: center; padding: 8px 10px; border: 2px solid #f2ece1; border-radius: 12px; cursor: pointer; background: #fff; }
+.fv-row:hover { border-color: #d9cff7; }
+.fv-row.on { border-color: #8b5cf6; background: #f6f1ff; }
+.fv-row input { width: 18px; height: 18px; min-height: 0; accent-color: #8b5cf6; margin: 0; }
+.fv-v { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv-v.fv-none { color: #6b6457; font-style: italic; font-weight: 600; }
+.fv-bar { height: 8px; border-radius: 99px; background: #efe9fb; overflow: hidden; }
+.fv-bar i { display: block; height: 100%; border-radius: 99px; background: #8b5cf6; }
+.fv-n { font-size: 12px; color: #6b6457; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fv-note { margin: 0; font-size: 12px; color: #6b6457; }
+.fv-more { justify-self: start; background: none; border: 0; color: #4c2fa8; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0; }
+.sh-foot #fvkeep { background: linear-gradient(180deg, #a07cf8, #8b5cf6); border-color: #8b5cf6; box-shadow: 0 4px 0 #5b34c4; }
+.sh-foot #fvkeep:disabled, .sh-foot #fvdrop:disabled { opacity: .45; box-shadow: none; }
+@media (max-width: 600px) { .fv-row { grid-template-columns: 22px minmax(0, 1fr) auto; } .fv-bar { display: none; } }
+.fv-v small { display: block; font-size: 12px; font-weight: 500; color: #6b6457; font-style: normal; overflow: hidden; text-overflow: ellipsis; }
