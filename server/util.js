@@ -105,4 +105,16 @@ function ninParts(v) {
   return { sex: s.slice(0, 2), regYY: Number(s.slice(3, 5)), commune: s.slice(5, 9), act: s.slice(9, 14), serie: s.slice(14, 16), key: s.slice(16, 18) };
 }
 
-module.exports = { norm, fold, d8, ninProblem, ninParts, jw, concept, guessKey, guessType, cellText };
+/* Un CSV n'annonce pas son encodage. Node lit en UTF-8 par défaut mais beaucoup d'exports
+ * (Excel FR, vieux logiciels) sont en windows-1252, et un CSV UTF-8 sans BOM (export web,
+ * Google Sheets) arrivait décodé en 1252 : « Radié » devenait « RadiÃ© ». On essaie donc UTF-8
+ * strict, puis on retombe sur windows-1252. */
+function csvText(buf) {
+  if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) return buf.toString('utf8').replace(/^\uFEFF/, '');
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return buf.toString('utf16le').replace(/^\uFEFF/, '');
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch (e) { return new TextDecoder('windows-1252').decode(buf); }
+}
+const isCsvName = n => /\.(csv|txt)$/i.test(String(n || ''));
+
+module.exports = { norm, fold, d8, ninProblem, ninParts, jw, concept, guessKey, guessType, cellText, csvText, isCsvName };

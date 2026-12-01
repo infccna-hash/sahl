@@ -3,7 +3,7 @@
 const { parentPort, workerData } = require('node:worker_threads');
 const fs = require('node:fs');
 const X = require('xlsx-js-style');
-const { cellText } = require('./util');
+const { cellText, csvText, isCsvName } = require('./util');
 
 let wb = null;
 
@@ -30,7 +30,10 @@ function* rowsOf(ws) {
 
 try {
   const buf = fs.readFileSync(workerData.path);
-  wb = X.read(buf, { type: 'buffer', cellStyles: false, cellHTML: false, cellFormula: false });
+  const csv = isCsvName(workerData.name || workerData.path);
+  wb = csv
+    ? X.read(csvText(buf), { type: 'string', cellStyles: false, cellHTML: false, cellFormula: false })
+    : X.read(buf, { type: 'buffer', cellStyles: false, cellHTML: false, cellFormula: false });
   const sheets = wb.SheetNames.map(name => {
     const preview = []; let total = 0;
     const { mr } = usedRange(wb.Sheets[name]);

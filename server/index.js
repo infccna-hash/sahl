@@ -319,7 +319,7 @@ app.post('/api/import/upload', auth('agent'), (req, res) => {
     if (aborted) return;
     const job = { id, user: req.user.id, file, fname, status: 'parsing', progress: 0, at: now() };
     jobs.set(id, job);
-    const w = new Worker(path.join(__dirname, 'import-worker.js'), { workerData: { path: file } });
+    const w = new Worker(path.join(__dirname, 'import-worker.js'), { workerData: { path: file, name: fname } });
     job.worker = w;
     w.on('message', msg => {
       if (msg.type === 'ready') { job.status = 'ready'; job.sheets = msg.sheets; }

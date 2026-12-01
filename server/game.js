@@ -8,6 +8,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const X = require('xlsx-js-style');
 const { db, DATA_DIR, now } = require('./db');
+const { csvText, isCsvName } = require('./util');
 const CARDS = require('../public/shared/cards.js');
 
 const FILES_DIR = path.join(DATA_DIR, 'files');
@@ -71,7 +72,9 @@ function dataset(fileId, limit) {
   if (!f) throw new Error('fichier inconnu');
   const opts = { cellDates: true, raw: false };
   if (limit) opts.sheetRows = limit + 1;
-  const wb = X.readFile(f.path, opts);
+  const wb = isCsvName(f.name || f.path)
+    ? X.read(csvText(fs.readFileSync(f.path)), { type: 'string', ...opts })
+    : X.readFile(f.path, opts);
   const ws = wb.Sheets[wb.SheetNames[0]];
   if (!ws || !ws['!ref']) return { cols: [], rows: [], name: f.name };
   const aoa = X.utils.sheet_to_json(ws, { header: 1, blankrows: false, defval: '', raw: false });
