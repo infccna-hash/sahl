@@ -98,6 +98,12 @@
     fvDistinct: ['{n} valeurs différentes', '{n} قيمة مختلفة'], fvShown: ['{n} affichées — cherchez pour voir les autres', '{n} معروضة — ابحث لرؤية البقية'],
     fvNot: ['sauf', 'ما عدا'],
     fvLabel: ['Filtre par valeurs', 'تصفية حسب القيم'],
+    recipes: ['Combos prêts', 'تسلسلات جاهزة'], recipeSub: ['Un travail courant en un clic. Les colonnes sont devinées ; vérifiez-les puis jouez.', 'عمل شائع بنقرة واحدة. الأعمدة مُخمّنة؛ تحقق منها ثم العب.'],
+    recipePlay: ['Jouer ce combo ({n} cartes)', 'تشغيل هذا التسلسل ({n} بطاقات)'], recipeCards: ['{n} cartes', '{n} بطاقات'], recipeAdded: ['Combo ajouté !', 'أُضيف التسلسل!'],
+    roleWhich: ['Quelle colonne ?', 'أي عمود؟'], recipeSteps: ['Ce que fait ce combo', 'ماذا يفعل هذا التسلسل'],
+    role_id: ['Identifiant (code, matricule, n° dossier)', 'المعرّف (رمز، رقم تسجيل، رقم ملف)'], role_name: ['Nom', 'الاسم'], role_date: ['Date', 'التاريخ'], role_dob: ['Date de naissance', 'تاريخ الميلاد'],
+    role_num: ['Montant / nombre', 'المبلغ / الرقم'], role_cat: ['Catégorie (état, commune, service…)', 'الفئة (الحالة، البلدية، المصلحة…)'], role_cat2: ['Deuxième catégorie', 'الفئة الثانية'],
+    role_phone: ['Téléphone', 'الهاتف'], role_email: ['E-mail', 'البريد الإلكتروني'],
     fvAlso: ['aussi écrit : {x}', 'مكتوبة أيضاً: {x}'], colOnly: ['Garder = « {v} »', 'الاحتفاظ بـ = «{v}»'], colNotEmpty: ['Garder les cases remplies', 'الاحتفاظ بالخانات المملوءة'],
     colAsc: ['Trier A → Z / petit → grand', 'ترتيب تصاعدي'], colDesc: ['Trier Z → A / grand → petit', 'ترتيب تنازلي'], colTrim: ['Enlever les espaces', 'حذف الفراغات'],
     colRename: ['Renommer…', 'إعادة تسمية…'], colCount: ['Compter chaque valeur', 'عدّ كل قيمة'], colDistinct: ['Valeurs distinctes', 'القيم المختلفة'], colDrop: ['Supprimer la colonne', 'حذف العمود'],
@@ -146,6 +152,8 @@
     keepCols: '🎯', dropCols: '❌', renameCol: '🏷️', copyCol: '📑', splitCol: '🪓', mergeCols: '🔗', leftN: '⬅️', rightN: '➡️', prefix: '⏮️', suffix: '⏭️', constCol: '➕', transpose: '🔄', moveFirst: '🥇',
     arith: '➗', roundCol: '⭕', toNumber: '💯', age: '🎂', extract: '📆', dateFmt: '🗓️', daysBetween: '⏳', percent: '📈', maskNin: '🎭', magic: '🧙', toDate: '📅', concatRow: '🧵',
     joinLeft: '🤝', joinInner: '💞', lookup: '🎣', present: '🙋', appendRows: '📚', conflicts: '⚔️',
+    fillDown: '⬇️', phoneDz: '📞', padZeros: '0️⃣', mapValues: '🗺️', emailFix: '📧', greater: '⬆️', less: '⬇️', dateAfter: '⏩', dateBefore: '⏪', ageOver: '🧓', endsWith: '🔚', sampleN: '🎲', topN: '🏆', keepLatest: '🕰️',
+    rankCol: '🥇', unpivot: '🧱', headerRow: '🪜', colsEqual: '⚖️', ifThen: '🚦', buckets: '📶', runningTotal: '📈', sumCols: '➕', countOf: '🔁', lenCol: '📏', groupCalcCol: '🧺', groupStats: '📊', pivot: '🧊',
     groupCount: '🍰', groupSum: '🧺', distinct: '💎', topValues: '🏆', totalRow: '🧾', countAll: '🔢', profile: '🩺', countByYear: '📅', splitByValue: '🗂️',
   };
   const TROPHY_EMOJI = { first: '🎉', ten: '🔟', all: '👑', combo3: '🔥', combo5: '⚡', run1: '📦', run10: '🚚', save1: '⭐', save5: '🌟', xp500: '💪', xp2000: '🦾', cleaner: '🧹', hunter: '🕵️', joiner: '🧩', legend: '🐉' };
@@ -206,7 +214,7 @@
     for (let i = 0; i <= last; i++) {
       const st = S.chain[i]; if (!st || st.off) continue;
       const miss = stepCols(st).find(code => !cur.cols.some(c => c.c === code));
-      if (miss) { const nm = (S.ds && S.ds.cols.find(c => c.c === miss) || {}).name || miss; errs[i] = t('missingCol').replace('{x}', nm); continue; }
+      if (miss) { const nm = (S.ds && S.ds.cols.find(c => c.c === miss) || {}).name || S.names[miss] || miss; errs[i] = t('missingCol').replace('{x}', nm); continue; }
       try { cur = C.apply(cur, [st], ctx).ds; for (const c of cur.cols) S.names[c.c] = c.name; } catch (e) { errs[i] = t('stepFail').replace('{x}', e.message); }
     }
     if (upto == null || upto < 0) S.errs = errs;
@@ -403,9 +411,9 @@
     if (!el) return;
     const cards = deckCards();
     const gc = id => ((C.GROUPS.find(g => g.id === id) || {}).color) || (cards.find(c => c.group === id) || {}).color || 'var(--brand)';
-    const tab = (id, label, n) => `<button class="tab ${S.tab === id ? 'on' : ''}" data-tab="${id}" style="--c:${id === 'all' ? 'var(--brand)' : id === 'for' ? '#e0457b' : gc(id)}"><span class="te" aria-hidden="true">${id === 'all' ? '🃏' : id === 'for' ? '⚡' : GROUP_EMOJI[id] || '🃏'}</span>${A.esc(label)}<b>${n}</b></button>`;
+    const tab = (id, label, n) => `<button class="tab ${S.tab === id ? 'on' : ''}" data-tab="${id}" style="--c:${id === 'all' ? 'var(--brand)' : id === 'for' ? '#e0457b' : id === 'recipes' ? '#0f9b8e' : gc(id)}"><span class="te" aria-hidden="true">${id === 'all' ? '🃏' : id === 'for' ? '⚡' : id === 'recipes' ? '🧩' : GROUP_EMOJI[id] || '🃏'}</span>${A.esc(label)}<b>${n}</b></button>`;
     const groups = C.GROUPS.filter(g => cards.some(c => c.group === g.id && !c.custom));
-    el.innerHTML = tab('for', t('forYou'), forYou().length) + tab('all', t('all'), cards.length)
+    el.innerHTML = tab('for', t('forYou'), forYou().length) + tab('recipes', t('recipes'), RECIPES.length) + tab('all', t('all'), cards.length)
       + groups.map(g => tab(g.id, lab(g.label) || g.id, cards.filter(c => c.group === g.id && !c.custom).length)).join('');
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; paint(); });
     const mine = S.el.querySelector('#atmine');
@@ -417,6 +425,95 @@
       mine.hidden = !custom;
       if (S.tab === 'custom' && !custom) S.tab = 'all';
     }
+  }
+
+  /* ------------------------------------------------------------ combos prêts */
+  // '@role' = a column found on the file (asked when unsure); '@new' = the column made by the card just before
+  const RECIPES = [
+    { id: 'menage', e: '🧼', n: ['Grand ménage', 'تنظيف شامل'], d: ['Espaces en trop partout, lignes vides et lignes en double supprimées.', 'حذف الفراغات الزائدة والأسطر الفارغة والمكررة.'], steps: [['trimAll', {}], ['noEmpty', {}], ['dedupe', {}]] },
+    { id: 'onePer', e: '👯', n: ['Un seul par personne', 'شخص واحد لكل معرّف'], d: ['Garde la première ligne de chaque identifiant.', 'الاحتفاظ بأول سطر لكل معرّف.'], steps: [['trim', { col: '@id' }], ['dedupeCol', { col: '@id' }]] },
+    { id: 'latest', e: '🕰️', n: ['Garder le plus récent', 'الاحتفاظ بالأحدث'], d: ['Pour chaque identifiant, la ligne à la date la plus récente.', 'لكل معرّف، السطر ذو التاريخ الأحدث.'], steps: [['keepLatest', { col: '@id', date: '@date' }]] },
+    { id: 'dupes', e: '🕵️', n: ['Montrer les doublons', 'إظهار المكررات'], d: ['Seulement les lignes répétées, rangées ensemble.', 'الأسطر المكررة فقط، مرتبة معاً.'], steps: [['dupesOnly', {}], ['sortAsc', { col: '@id' }]] },
+    { id: 'phones', e: '📞', n: ['Téléphones propres', 'أرقام هاتف نظيفة'], d: ['Format 0XXXXXXXXX, sans les lignes sans téléphone.', 'صيغة 0XXXXXXXXX، دون الأسطر بلا هاتف.'], steps: [['phoneDz', { col: '@phone' }], ['notEmpty', { col: '@phone' }]] },
+    { id: 'emails', e: '📧', n: ['E-mails propres', 'بريد إلكتروني نظيف'], d: ['En minuscules, sans vides, chaque adresse une fois.', 'بأحرف صغيرة، بلا فراغ، كل عنوان مرة واحدة.'], steps: [['emailFix', { col: '@email' }], ['notEmpty', { col: '@email' }], ['dedupeCol', { col: '@email' }]] },
+    { id: 'dates', e: '📅', n: ['Dates uniformes', 'تواريخ موحّدة'], d: ['Toutes les dates en jj/mm/aaaa.', 'كل التواريخ بصيغة يي/شش/سسسس.'], steps: [['dateFmt', { col: '@date', style: 'dmy' }]] },
+    { id: 'ages', e: '🎂', n: ['Pyramide des âges', 'هرم الأعمار'], d: ['Âge depuis la date de naissance, tranches 0-17 / 18-59 / 60+, puis le compte.', 'العمر من تاريخ الميلاد، فئات 0-17 / 18-59 / 60+، ثم العدد.'], steps: [['age', { col: '@dob' }], ['buckets', { col: '@new', cuts: '18, 60' }], ['groupStats', { col: '@new' }]] },
+    { id: 'ageCol', e: '🧓', n: ['Ajouter âge et tranche', 'إضافة العمر والفئة'], d: ['Deux colonnes en plus, sans rien enlever.', 'عمودان إضافيان دون حذف أي شيء.'], steps: [['age', { col: '@dob' }], ['buckets', { col: '@new', cuts: '18, 60' }]] },
+    { id: 'byCat', e: '📊', n: ['Résumé par catégorie', 'ملخص حسب الفئة'], d: ['Nombre de lignes et total des montants pour chaque catégorie.', 'عدد الأسطر ومجموع المبالغ لكل فئة.'], steps: [['groupStats', { col: '@cat', val: '@num', fn: 'sum' }]] },
+    { id: 'pivot', e: '🧊', n: ['Tableau croisé', 'جدول محوري'], d: ['Une catégorie en lignes, une autre en colonnes, avec les totaux.', 'فئة في الأسطر وأخرى في الأعمدة مع المجاميع.'], steps: [['pivot', { col: '@cat', col2: '@cat2' }]] },
+    { id: 'top', e: '🏆', n: ['Les 10 plus gros', 'أكبر 10'], d: ['Les 10 plus grands montants.', 'أكبر 10 مبالغ.'], steps: [['topN', { col: '@num', n: 10, dir: 'desc' }]] },
+    { id: 'print', e: '🧾', n: ['Liste prête à imprimer', 'قائمة جاهزة للطباعة'], d: ['Propre, noms en Majuscule, triée par nom, ligne de total.', 'نظيفة، الأسماء بحرف كبير، مرتبة حسب الاسم، سطر مجموع.'], steps: [['trimAll', {}], ['proper', { col: '@name' }], ['sortAsc', { col: '@name' }], ['totalRow', {}]] },
+    { id: 'sheets', e: '🗂️', n: ['Une feuille par catégorie', 'ورقة لكل فئة'], d: ['Le fichier Excel aura une feuille par valeur (commune, état…).', 'سيحتوي ملف إكسل على ورقة لكل قيمة.'], steps: [['splitByValue', { col: '@cat', mode: 'sheet' }]] },
+    { id: 'files', e: '📦', n: ['Un fichier par catégorie', 'ملف لكل فئة'], d: ['Un fichier séparé par valeur, dans un ZIP.', 'ملف منفصل لكل قيمة داخل ZIP.'], steps: [['splitByValue', { col: '@cat', mode: 'file' }]] },
+    { id: 'todo', e: '🚦', n: ['Repérer les cases vides', 'تحديد الخانات الفارغة'], d: ['Une colonne « À compléter » là où la catégorie est vide.', 'عمود «للإكمال» حيث الفئة فارغة.'], steps: [['ifThen', { col: '@cat', op: 'empty', yes: 'À compléter', no: '', name: 'À compléter' }]] },
+    { id: 'sample', e: '🎲', n: ['Échantillon de contrôle', 'عينة للمراقبة'], d: ['20 lignes tirées au hasard.', '20 سطراً مختاراً عشوائياً.'], steps: [['sampleN', { n: 20 }]] },
+    { id: 'years', e: '📈', n: ['Nombre par année', 'العدد حسب السنة'], d: ['Combien de lignes pour chaque année d’une date.', 'عدد الأسطر لكل سنة.'], steps: [['countByYear', { col: '@date' }]] },
+    { id: 'names', e: '✂️', n: ['Séparer nom et prénom', 'فصل اللقب والاسم'], d: ['« Benali Karim » → deux colonnes.', '«بن علي كريم» ← عمودان.'], steps: [['trim', { col: '@name' }], ['splitCol', { col: '@name', sep: ' ' }]] },
+    { id: 'codes', e: '🔢', n: ['Codes propres', 'رموز نظيفة'], d: ['Sans espaces et tous de la même longueur (00042).', 'بلا فراغات وبنفس الطول (00042).'], steps: [['trim', { col: '@id' }], ['padZeros', { col: '@id', n: 5 }]] },
+    { id: 'money', e: '💰', n: ['Montants propres et total', 'مبالغ نظيفة ومجموع'], d: ['Montants lisibles comme des nombres, arrondis, ligne de total.', 'المبالغ كأرقام، مقرّبة، مع سطر مجموع.'], steps: [['toNumber', { col: '@num' }], ['roundCol', { col: '@num', n: 2 }], ['totalRow', {}]] },
+    { id: 'groupRow', e: '🧺', n: ['Total du groupe sur chaque ligne', 'مجموع المجموعة في كل سطر'], d: ['Ex. total de la commune à côté de chaque personne.', 'مثلاً مجموع البلدية بجانب كل شخص.'], steps: [['groupCalcCol', { col: '@cat', val: '@num', fn: 'sum' }]] },
+    { id: 'health', e: '🩺', n: ['Bilan du fichier', 'فحص الملف'], d: ['Pour chaque colonne : remplissage, valeurs, types.', 'لكل عمود: نسبة الملء والقيم والأنواع.'], steps: [['profile', {}]] },
+    { id: 'missing', e: '🙋', n: ['Qui manque dans l’autre fichier ?', 'من الغائب عن الملف الآخر؟'], d: ['Ouvre le croisement avec un deuxième fichier.', 'يفتح المقارنة مع ملف ثانٍ.'], action: 'cross' },
+    { id: 'bring', e: '🎣', n: ['Ramener des infos d’un autre fichier', 'جلب معلومات من ملف آخر'], d: ['Comme RECHERCHEV : une colonne de l’autre fichier à côté de chaque ligne.', 'مثل VLOOKUP: عمود من الملف الآخر بجانب كل سطر.'], action: 'lookup' },
+  ];
+  function roleGuess(role, ds) {
+    const cols = ds.cols, pick = re => (cols.find(c => re.test(c.name)) || {}).c;
+    const uniq = () => { let best = null; ds.cols.forEach((c, i) => { const v = ds.rows.slice(0, 500).map(r => String(r[i] == null ? '' : r[i]).trim()).filter(Boolean); if (v.length < 3) return; const u = new Set(v.map(x => x.toLowerCase())).size / v.length; if (!best || u > best.u) best = { u, c: c.c }; }); return best && best.c; };
+    switch (role) {
+      case 'id': return pick(/^(id|code|matricule|n°|num|nin|dossier|ref|identifiant)/i) || uniq();
+      case 'name': return pick(/^(nom|name|nom complet|full ?name|اللقب|الاسم)/i) || pick(/nom|name/i);
+      case 'dob': return pick(/naiss|birth|ddn|ميلاد|ازدياد/i) || (cols.find(c => c.type === 'date') || {}).c || pick(/date/i);
+      case 'date': return (cols.find(c => c.type === 'date') || {}).c || pick(/date|تاريخ/i);
+      case 'num': return (cols.find(c => c.type === 'number' && !/^(id|code|matricule|n°|num|tel|t[eé]l)/i.test(c.name)) || cols.find(c => c.type === 'number') || {}).c || pick(/montant|prix|salaire|somme|amount|مبلغ/i);
+      case 'cat': return catCol();
+      case 'cat2': return catCol(true);
+      case 'phone': return pick(/t[eé]l|phone|mobile|portable|هاتف|جوال/i);
+      case 'email': return pick(/mail|courriel|بريد/i);
+    }
+    return null;
+  }
+  const rolesOf = r => [...new Set((r.steps || []).flatMap(([, p]) => Object.values(p).filter(v => typeof v === 'string' && v.startsWith('@') && v !== '@new').map(v => v.slice(1))))];
+  function recipeHTML(r) {
+    return `<article class="acard recipe" data-recipe="${r.id}" style="--c:#0f9b8e" title="${A.esc(r.n[L()])} — ${A.esc(r.d[L()])}">
+      <span class="art" aria-hidden="true"><span class="stack"><i></i><i></i></span><span class="emo">${r.e}</span></span>
+      <span class="rcount">${r.action ? '⚔️' : t('recipeCards').replace('{n}', r.steps.length)}</span>
+      <b>${A.esc(r.n[L()])}</b><p>${A.esc(r.d[L()])}</p></article>`;
+  }
+  function playRecipe(id) {
+    const r = RECIPES.find(x => x.id === id); if (!r) return;
+    if (!S.ds) { A.toast(t('needFile')); return; }
+    if (r.action === 'cross') return openCross();
+    if (r.action === 'lookup') return openCard('lookup');
+    const cur = applyChain().ds || S.ds, roles = rolesOf(r), pickRole = {};
+    roles.forEach(k => { pickRole[k] = roleGuess(k, cur) || ''; });
+    const host = document.createElement('div'); host.className = 'sheet';
+    host.innerHTML = `<div class="shade"></div><div class="panel-sheet" style="--c:#0f9b8e">
+      <div class="sh-head"><span class="sh-art">${r.e}</span><div><h3>${A.esc(r.n[L()])}</h3><p>${A.esc(r.d[L()])}</p></div><button class="sh-x" data-x title="${t('cancel')}">×</button></div>
+      <div class="sh-body">
+        ${roles.map(k => `<div class="fld"><label>${t('role_' + k)}</label><select data-role="${k}">${cur.cols.map(c => `<option value="${A.esc(c.c)}"${c.c === pickRole[k] ? ' selected' : ''}>${A.esc(c.name)}</option>`).join('')}</select></div>`).join('')}
+        <div class="fld"><label>${t('recipeSteps')}</label><div class="steps">${r.steps.map(([cid], i) => { const c = C.get(cid, { saved: S.saves }); return `<div class="step" style="--c:${(c && c.color) || 'var(--brand)'}"><span class="num">${i + 1}</span><span class="se">${emojiFor(c)}</span><div class="txt"><b>${A.esc(c ? lab(c.label) : cid)}</b><span>${A.esc(c ? lab(c.desc) : '')}</span></div></div>`; }).join('')}</div></div>
+      </div>
+      <div class="sh-foot"><button data-x>${t('cancel')}</button><button class="primary" id="rcgo">🧩 ${t('recipePlay').replace('{n}', r.steps.length)}</button></div></div>`;
+    document.body.appendChild(host);
+    const close = () => host.remove();
+    host.onclick = e => { if (e.target.closest('.shade') || e.target.closest('[data-x]')) close(); };
+    host.querySelectorAll('[data-role]').forEach(sel => { sel.onchange = () => { pickRole[sel.dataset.role] = sel.value; }; if (!pickRole[sel.dataset.role]) pickRole[sel.dataset.role] = sel.value; });
+    host.querySelector('#rcgo').onclick = () => {
+      // fill in the columns, following the columns each card creates on the way
+      let ds = cur, lastNew = null; const steps = [];
+      for (const [cid, p0] of r.steps) {
+        const p = {};
+        for (const [k, v] of Object.entries(p0)) p[k] = typeof v === 'string' && v.startsWith('@') ? (v === '@new' ? lastNew : pickRole[v.slice(1)]) : v;
+        const st = { card: cid, p, off: false };
+        const before = new Set(ds.cols.map(c => c.c));
+        try { ds = C.apply(ds, [st], { other: () => S.otherDs, saved: S.saves, preview: true }).ds; } catch (er) { /* shown on the step */ }
+        const made = ds.cols.filter(c => !before.has(c.c)); if (made.length) lastNew = made[made.length - 1].c;
+        steps.push(st);
+      }
+      close(); snapshot(); S.focus = -1;
+      for (const st of steps) { S.chain.push(st); markUsed(st.card); }
+      burst(t('recipeAdded') + ' ×' + steps.length); paint(); saveProg(); checkQuests();
+    };
   }
 
   // The fixes this file needs, then the cards beginners use most
@@ -437,10 +534,17 @@
       return l.includes(q) || d.includes(q) || String(c.id).toLowerCase().includes(q);
     };
     let list = cards.filter(hit);
+    // the search also finds ready-made combos
+    const recHits = q && S.tab !== 'recipes' ? RECIPES.filter(r => (r.n.join(' ') + ' ' + r.d.join(' ')).toLowerCase().includes(q)) : [];
+    if (S.tab === 'recipes') {
+      const qq = q; const rs = RECIPES.filter(r => !qq || (r.n.join(' ') + ' ' + r.d.join(' ')).toLowerCase().includes(qq));
+      el.innerHTML = `<div class="grp"><h4>🧩 ${t('recipes')}</h4><p class="rsub">${t('recipeSub')}</p></div>` + (rs.length ? rs.map(recipeHTML).join('') : `<div class="deck-empty">${t('noResult')}</div>`);
+      return;
+    }
     if (S.tab === 'for') { const f = forYou().map(c => c.id); list = list.filter(c => f.includes(c.id)).sort((a, b) => f.indexOf(a.id) - f.indexOf(b.id)); }
     else if (S.tab === 'custom') list = list.filter(c => c.custom);
     else if (S.tab !== 'all') list = list.filter(c => c.group === S.tab);
-    if (!list.length) { el.innerHTML = `<div class="deck-empty">${t('noResult')}</div>`; return; }
+    if (!list.length && !recHits.length) { el.innerHTML = `<div class="deck-empty">${t('noResult')}</div>`; return; }
     let h = '';
     if (S.tab === 'all') {
       for (const g of C.GROUPS) {
@@ -453,6 +557,8 @@
     } else {
       h = list.map(cardHTML).join('');
     }
+    if (recHits.length) h = `<div class="grp"><h4>🧩 ${t('recipes')}</h4></div>` + recHits.map(recipeHTML).join('') + h;
+    if (S.tab === 'for' && !q) h = `<div class="grp"><h4>🧩 ${t('recipes')}</h4></div>` + ['menage', 'onePer', 'byCat', 'missing'].map(id => recipeHTML(RECIPES.find(r => r.id === id))).join('') + `<div class="grp"><h4>⚡ ${t('forYou')}</h4></div>` + h;
     el.innerHTML = h;
   }
   function cardHTML(c) {
@@ -800,24 +906,37 @@
     const p = C.defaults(c);
     if (!S.ds) return p;
     for (const prm of paramsOf(c)) {
-      if (prm.type === 'col' && !p[prm.k]) {
+      if (prm.type === 'col' && !p[prm.k] && !prm.optional) {
         const guess = guessCol(c.id, prm.k);
         if (guess) p[prm.k] = guess;
       }
     }
     return p;
   }
+  // a "category" column: few different values (Etat, Commune, Service…)
+  function catCol(second) {
+    const ds = S.ds, list = [];
+    ds.cols.forEach((c, i) => { const v = ds.rows.slice(0, 500).map(r => String(r[i] == null ? '' : r[i]).trim()).filter(Boolean); if (v.length < 5) return; const d = new Set(v.map(x => x.toLowerCase())).size; if (d > 1 && d <= Math.max(3, v.length * 0.3) && d < 60 && c.type !== 'number' && !/^(nom|name|pr[ée]nom|first|last|اللقب|الاسم)/i.test(c.name)) list.push([c.c, d]); });
+    list.sort((a, b) => a[1] - b[1]);
+    return (list[second ? 1 : 0] || list[0] || [])[0] || (ds.cols[0] || {}).c;
+  }
   function guessCol(cardId, k) {
     const cols = S.ds.cols;
     const pick = re => { const c = cols.find(c => re.test(c.name)); return c && c.c; };
     if (k === 'col' || k === 'a') {
-      if (/^(age|extract|dateFmt|daysBetween|toDate|countByYear)$/.test(cardId)) return pick(/date|naissance|né|born|تاريخ/i) || (cols.find(c => c.type === 'date') || {}).c;
-      if (/^(roundCol|toNumber|percent|groupSum|arith)$/.test(cardId)) return (cols.find(c => c.type === 'number') || {}).c;
+      if (/^(age|extract|dateFmt|daysBetween|toDate|countByYear|ageOver|dateAfter|dateBefore)$/.test(cardId)) return pick(/date|naissance|né|born|تاريخ/i) || (cols.find(c => c.type === 'date') || {}).c;
+      if (/^(roundCol|toNumber|percent|groupSum|arith|greater|less|topN|rankCol|runningTotal|buckets)$/.test(cardId)) return (cols.find(c => c.type === 'number') || {}).c;
+      if (cardId === 'phoneDz') return pick(/t[eé]l|phone|mobile|portable|هاتف/i);
+      if (cardId === 'emailFix') return pick(/mail|courriel|بريد/i);
+      if (/^(groupStats|pivot|groupCalcCol|fillDown|mapValues)$/.test(cardId)) return catCol();
+      if (cardId === 'keepLatest' || cardId === 'padZeros') return pick(/^(id|code|matricule|n°|num|nin|dossier|ref)/i) || (cols[0] || {}).c;
       if (cardId === 'maskNin') return pick(/nin|nni|identifiant|رقم/i);
       if (cardId === 'joinLeft' || cardId === 'joinInner' || cardId === 'lookup') return guessJoin();
       return pick(/email|mail|nom|name|ville|city/i) || (cols[0] || {}).c;
     }
     if (k === 'val') return (cols.find(c => c.type === 'number') || {}).c;
+    if (k === 'date') return pick(/date|naissance|entr|paiement|تاريخ/i) || (cols.find(c => c.type === 'date') || {}).c;
+    if (k === 'col2') { const a = catCol(true); return a; }
     return null;
   }
   function guessJoin() {
@@ -862,24 +981,25 @@
     if (!paramsOf(c).length) { addStep(c.id, {}); return; }
     const p = Object.assign(autoParams(c), init || {});
     const fields = [];
+    const curCols = (applyChain().ds || S.ds).cols; // columns made by earlier cards can be chosen too
     if (c.group === 'join') {
       fields.push(`<div class="fld"><label>${t('other')}</label><select id="cat"><option value="">—</option>${sourceOptions(S.otherId)}</select></div>`);
     }
     for (const prm of paramsOf(c)) {
       const v = p[prm.k] != null ? p[prm.k] : (prm.def != null ? prm.def : '');
       if (prm.type === 'col') {
-        fields.push(`<div class="fld"><label>${A.esc(lab(prm.label))}</label><select data-k="${prm.k}">${S.ds.cols.map(x => `<option value="${x.c}"${x.c === v ? ' selected' : ''}>${A.esc(x.name)}</option>`).join('')}</select></div>`);
+        fields.push(`<div class="fld"><label>${A.esc(lab(prm.label))}</label><select data-k="${prm.k}">${prm.optional ? `<option value="">—</option>` : ''}${curCols.map(x => `<option value="${x.c}"${x.c === v ? ' selected' : ''}>${A.esc(x.name)}</option>`).join('')}</select></div>`);
       } else if (prm.type === 'ocol' || prm.type === 'oval') {
         const cols = S.otherDs ? S.otherDs.cols : [];
         fields.push(`<div class="fld"><label>${A.esc(lab(prm.label))}</label><select data-k="${prm.k}">${cols.length ? cols.map(x => `<option value="${x.c}"${x.c === v ? ' selected' : ''}>${A.esc(x.name)}</option>`).join('') : `<option value="">${t('needOther')}</option>`}</select></div>`);
       } else if (prm.type === 'cols') {
-        fields.push(`<div class="fld"><label>${A.esc(lab(prm.label))}</label><span class="chips">${S.ds.cols.map(x => `<label><input type="checkbox" data-k="${prm.k}" value="${x.c}" ${(v || []).includes(x.c) ? 'checked' : ''}>${A.esc(x.name)}</label>`).join('')}</span></div>`);
+        fields.push(`<div class="fld"><label>${A.esc(lab(prm.label))}</label><span class="chips">${curCols.map(x => `<label><input type="checkbox" data-k="${prm.k}" value="${x.c}" ${(v || []).includes(x.c) ? 'checked' : ''}>${A.esc(x.name)}</label>`).join('')}</span></div>`);
       } else if (prm.type === 'select') {
         fields.push(`<div class="fld"><label>${A.esc(lab(prm.label))}</label><select data-k="${prm.k}">${(prm.options || []).map(o => `<option value="${o.v}"${String(o.v) === String(v) ? ' selected' : ''}>${A.esc(lab(o.l))}</option>`).join('')}</select></div>`);
       } else if (prm.type === 'number') {
         fields.push(`<div class="fld"><label>${A.esc(lab(prm.label))}</label><input type="number" data-k="${prm.k}" value="${A.esc(v)}"></div>`);
       } else {
-        fields.push(`<div class="fld"><label>${A.esc(lab(prm.label))}</label><input type="text" data-k="${prm.k}" value="${A.esc(v)}"></div>`);
+        fields.push(prm.multi ? `<div class="fld"><label>${A.esc(lab(prm.label))}</label><textarea data-k="${prm.k}" rows="4" dir="auto">${A.esc(v)}</textarea></div>` : `<div class="fld"><label>${A.esc(lab(prm.label))}</label><input type="text" data-k="${prm.k}" value="${A.esc(v)}"></div>`);
       }
     }
     if (c.id === 'magic') {
@@ -1032,6 +1152,7 @@
     deck.onclick = e => {
       const ed = e.target.closest('[data-editsave]'); if (ed) { e.stopPropagation(); return editSaved(ed.dataset.editsave); }
       const dl = e.target.closest('[data-delsave]'); if (dl) { e.stopPropagation(); return deleteSaved(dl.dataset.delsave); }
+      const rc = e.target.closest('[data-recipe]'); if (rc) return playRecipe(rc.dataset.recipe);
       const card = e.target.closest('.acard'); if (card) openCard(card.dataset.id);
     };
     const xb = main.querySelector('#atcross'); if (xb) xb.onclick = openCross;

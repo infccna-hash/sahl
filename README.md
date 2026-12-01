@@ -239,3 +239,19 @@ existantes ne sont pas touchées.
 - **Téléphone** : les cartes viennent juste après le fichier ; une barre en bas garde le combo et le bouton ▶ à portée de pouce.
 - **Sauvegarde hors serveur** (`BACKUP_COPY_DIR`) et **journal des exports** détaillé (fichier source, colonnes).
 - L’aperçu dans la fiche d’une carte part désormais du résultat du combo en cours (et non du fichier brut).
+
+### Combo 1.1 — 100 cartes et 25 combos prêts
+
+- **27 nouvelles cartes** (fichier `public/shared/cards-plus.js`, chargé après le moteur, dans le navigateur et sur le serveur) :
+  recopier vers le bas, téléphones algériens, compléter avec des zéros, traduire des valeurs, e-mails propres,
+  plus grand / plus petit que, après / avant une date, âge plus de…, finit par, tirage au sort, les N plus grands,
+  doublons : garder le plus récent, classement, colonnes en lignes, ligne des titres, comparer deux colonnes,
+  si… alors…, tranches, cumul, total de plusieurs colonnes, combien de fois la valeur revient, longueur,
+  total du groupe sur chaque ligne, total / moyenne par groupe, tableau croisé.
+- **25 combos prêts** (onglet 🧩) : grand ménage, un seul par personne, garder le plus récent, doublons, téléphones,
+  e-mails, dates, pyramide des âges, résumé par catégorie, tableau croisé, top 10, liste à imprimer, une feuille
+  ou un fichier par catégorie, cases vides, échantillon, nombre par année, séparer nom et prénom, codes,
+  montants et total, total du groupe, bilan du fichier, qui manque dans l’autre fichier, ramener des infos.
+  Les colonnes sont devinées (identifiant, nom, date, montant, catégorie, téléphone, e-mail) et peuvent être changées avant de jouer.
+- Filtre par valeurs comme dans Excel (menu d’une colonne), croisement dans l’Atelier, cartes personnelles modifiables.
+- Test des nouvelles cartes : `node test-cards-plus.js` (113 vérifications).

@@ -13,6 +13,7 @@ const INS = require('./insights');
 const SAFE = require('./safety');
 const GAME = require('./game');
 const CARDS = require('../public/shared/cards.js');
+require('../public/shared/cards-plus.js'); // Combo 1.1: extra cards, added to the same engine
 
 const PORT = Number(process.env.PORT || 3000);
 const MAX_UPLOAD = Number(process.env.MAX_UPLOAD_MB || 300) * 1048576;
@@ -35,7 +36,7 @@ app.use((req, res, next) => {
 // garde des <script> versionnés périmés et fait croire qu'un correctif ne marche pas.
 app.get('/', (req, res) => {
   const dir = path.join(__dirname, '..', 'public');
-  const assets = ['app.css', 'atelier.css', 'i18n.js', 'app.js', 'shared/cards.js', 'atelier.js'];
+  const assets = ['app.css', 'atelier.css', 'i18n.js', 'app.js', 'shared/cards.js', 'shared/cards-plus.js', 'atelier.js'];
   let mtime = 0;
   for (const f of assets) { try { mtime = Math.max(mtime, fs.statSync(path.join(dir, f)).mtimeMs); } catch (e) {} }
   const v = Math.floor(mtime).toString(36);
