@@ -263,10 +263,16 @@
     const out = [];
     for (const s of list) {
       if (s.card !== 'dedupe') { out.push(s); continue; }
-      const i = S.ds.cols.indexOf(s.col); if (i < 0) continue;
+      if (!S.ds || !s.col) continue;
+      const i = S.ds.cols.findIndex(c => c.c === s.col.c); if (i < 0) continue;
       const vals = S.ds.rows.slice(0, 500).map(r => r[i]).filter(v => v != null && String(v).trim() !== '');
       const distinct = new Set(vals.map(v => C.fold(v))).size;
-      if (vals.length >= 5 && distinct >= vals.length * 0.9) out.push({ ...s, card: 'dedupeCol', p: { col: s.col.c } });
+      // un identifiant n'a pas d'espace : « Agent 5 » est un nom, le dédupliquer supprimerait
+      // une vraie personne qui porte le même nom.
+      const tokenRatio = vals.filter(v => !/\s/.test(String(v).trim())).length / vals.length;
+      if (vals.length >= 5 && distinct >= vals.length * 0.9 && tokenRatio >= 0.9) {
+        out.push({ ...s, card: 'dedupeCol', p: { col: s.col.c } });
+      }
     }
     return out;
   }
@@ -398,9 +404,19 @@
       <div class="troph">${TROPHIES.map(([id, , fr, ar]) => `<span class="${S.prog.trophies.includes(id) ? 'on' : ''}" title="${A.esc(L() ? ar : fr)}"><em>${S.prog.trophies.includes(id) ? TROPHY_EMOJI[id] || '🏆' : '🔒'}</em><small>${A.esc(L() ? ar : fr)}</small></span>`).join('')}</div>`;
   }
 
+  // Le HUD (niveau/XP) change la hauteur du bloc : la colonne de travail doit se caler sur la
+  // place réelle qui reste sous lui, sinon elle dépasse le bas de l'écran.
+  function syncTop() {
+    const at = S.el && S.el.querySelector('#atroot');
+    if (!at) return;
+    const top = Math.round(at.getBoundingClientRect().top + window.scrollY);
+    at.style.setProperty('--atTop', top + 'px');
+  }
+
   function paint() {
     if (!S.el) return;
     renderFileCard(); renderCombo(); renderSuggest(); renderTabs(); renderDeck(); renderPreview(); renderLevel();
+    syncTop();
   }
 
   /* -------------------------------------------------------------- combo ops */
@@ -627,6 +643,10 @@
     S.el = main;
     await loadLists();
     main.innerHTML = shell();
+    if (!window.__atResize) {
+      window.__atResize = 1;
+      window.addEventListener('resize', () => { if (S.el && document.body.contains(S.el)) paint(); });
+    }
 
     const openBtn = main.querySelector('#atopen'), fileIn = main.querySelector('#atfile'), sel = main.querySelector('#atsrc');
     openBtn.onclick = () => fileIn.click();

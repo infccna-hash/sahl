@@ -62,9 +62,10 @@ body:has(.at) { background: var(--bg, #fbf7ef); background-color: #fbf7ef; backg
 .lvl { position: relative; }
 .lvl > summary {
   list-style: none; cursor: pointer; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-  background: var(--panel); border: 2px solid var(--line); border-radius: var(--r3); padding: 8px 16px 8px 8px; box-shadow: var(--sh1);
+  background: var(--panel); border: 2px solid var(--line); border-radius: var(--r3);
+  padding-block: 8px; padding-inline: 8px 16px; box-shadow: var(--sh1);
 }
-[dir="rtl"] .lvl > summary { padding: 8px 8px 8px 16px; }
+
 .lvl > summary::-webkit-details-marker { display: none; }
 .lvl > summary:hover { border-color: #e0d3b8; }
 .medal { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 900; color: var(--gold-ink);
@@ -160,7 +161,7 @@ body:has(.at) { background: var(--bg, #fbf7ef); background-color: #fbf7ef; backg
 
 /* ------------------------------------------------------------- pont de cartes */
 .work { display: flex; flex-direction: column; gap: 10px; min-width: 0; background: var(--panel); border: 2px solid var(--line); border-radius: var(--r3); padding: 12px; box-shadow: var(--sh1);
-  position: sticky; top: 12px; max-height: calc(100vh - 140px); }
+  position: sticky; top: 12px; max-height: calc(100vh - var(--atTop, 200px) - 12px); }
 .deckbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; flex: 1 1 100%; }
 .tab { display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; font-size: 12px; font-weight: 800;
