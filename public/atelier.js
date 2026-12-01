@@ -200,7 +200,7 @@
         <span class="num">${i + 1}</span>
         <div class="txt"><b>${A.esc(label)}</b>${sub ? `<span>${A.esc(sub)}</span>` : ''}</div>
         <div class="ops">
-          <button data-off="${i}" title="${st.off ? t('resume') : t('pause')}">${st.off ? '▶' : '⏸'}</button>
+          <button data-off="${i}" title="${st.off ? t('resume') : t('pause')}">${st.off ? '▶' : '❚❚'}</button>
           <button data-del="${i}" title="${t('remove')}">${A.icon('x')}</button>
         </div></div>`;
     }).join('');
@@ -238,12 +238,26 @@
     return c ? c.name : code;
   }
 
+  // The engine flags repeated values in every column and plays whole-row "Doublons" for each.
+  // Repeats are normal in a category column (Service, Commune): keep a duplicate suggestion only for
+  // identifier-like columns (mostly unique values) and play "Doublons sur une colonne" on that column.
+  function tidySuggest(list) {
+    const out = [];
+    for (const s of list) {
+      if (s.card !== 'dedupe') { out.push(s); continue; }
+      const i = S.ds.cols.indexOf(s.col); if (i < 0) continue;
+      const vals = S.ds.rows.slice(0, 500).map(r => r[i]).filter(v => v != null && String(v).trim() !== '');
+      const distinct = new Set(vals.map(v => C.fold(v))).size;
+      if (vals.length >= 5 && distinct >= vals.length * 0.9) out.push({ ...s, card: 'dedupeCol', p: { col: s.col.c } });
+    }
+    return out;
+  }
   function renderSuggest() {
     const el = S.el.querySelector('#atsugg');
     if (!el) return;
     const head = `<h4>${t('suggest')}</h4>`;
     if (!S.ds) { el.innerHTML = head + `<div class="sg-none">${t('noSuggest')}</div>`; return; }
-    const sugs = C.suggest(S.ds).slice(0, 6);
+    const sugs = tidySuggest(C.suggest(S.ds)).slice(0, 6);
     el.innerHTML = head + (sugs.length
       ? `<div class="sg">${sugs.map((s, i) => {
         const c = C.get(s.card);
