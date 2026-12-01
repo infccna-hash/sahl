@@ -266,4 +266,25 @@ existantes ne sont pas touchées.
 - Résultat en direct (colonnes colorées selon leur fichier d’origine), puis **Télécharger Excel**, **Créer une table** ou
   **Continuer dans l’Atelier**. Le calcul final se fait sur les fichiers entiers (`POST /api/flow/run`, même moteur
   `public/shared/crossflow.js` que l’aperçu) et chaque export est noté au journal (fichiers, lignes, colonnes).
-- Le tableau est gardé dans le navigateur. Test : `node test-crossflow.js` (13 vérifications).
+- Le tableau est gardé dans le navigateur.
+
+#### Requêtes « comme Microsoft Access »
+
+- **Ruban** : type de requête *Sélection*, *Totaux* (Σ), *Analyse croisée*, *Doublons*, *Union* ; *Valeurs distinctes* ;
+  *Renvoyer* (Top 5/10/25/100/500, 5 %, 25 %) ; *Nouvelle requête*, *Enregistrer*, *Mes requêtes* (gardées dans le navigateur).
+- **Propriétés de la jointure** (toucher le lien) : jointure interne, gauche, droite, complète, non-correspondance dans un
+  sens ou dans l’autre, présence OUI / NON — chaque option montre son dessin (Venn) et son nombre de lignes. *Intervertir*
+  les tables, et **clé composée** : plusieurs champs reliés (tirer une 2ᵉ colonne entre les mêmes fichiers l’ajoute au lien).
+  Toutes les correspondances sont gardées (un-à-plusieurs), avec un plafond de sécurité.
+- **Grille** : Champ, Table, Opération (Regroupement, Somme, Moyenne, Min, Max, Compte, Premier, Dernier, Où), Analyse
+  (en-tête de ligne / colonne / valeur), Comparer (doublons), Tri, Afficher, **Critères**, **Ou**, Renommer ; déplacer ◀ ▶.
+  Ajouter un champ : double-toucher une colonne, son bouton ＋, « ＊ Tous les champs », ou la liste. **Champ calculé** :
+  `Annuel: [Salaire]*12`, `SI(...)` / `IIf(...)`, `[table].[colonne]`.
+- **Critères** comme dans Access (français ou anglais) : `Alger`, `<>suspendu`, `>5000`, `<=31/12/2020`, `Entre 10 Et 20`,
+  `Comme "Ben*"`, `*ali*`, `Dans (Alger;Oran)`, `Est Null`, `Est Pas Null`, `Pas …`, `>Date()-30`, `… Et …`, `… Ou …`.
+  Sur Totaux, un critère sur un total filtre après le calcul (HAVING).
+- **Résultat** : feuille de données ou **vue SQL** (lecture seule, syntaxe Access : jointures, WHERE, GROUP BY, HAVING,
+  TRANSFORM … PIVOT, UNION). Sorties : Excel, *Créer une table* (requête création), **Ajouter à une table** (requête ajout :
+  colonnes versées par nom, quotas `MAX_ROWS` / `MAX_TABLE_ROWS` / quota personnel respectés), Atelier.
+- Moteur : `query()` et `sql()` dans `public/shared/crossflow.js` (l’ancien `run()` reste pour les anciens appels) ;
+  `POST /api/flow/run` accepte `query` et `appendTo`. Test : `node test-crossflow.js` (47 vérifications).

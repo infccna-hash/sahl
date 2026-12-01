@@ -692,18 +692,66 @@ app.post('/api/game/run', auth('agent'), wrap((req, res) => {
 }));
 // Croiser plusieurs fichiers (page « Croiser ») : même moteur que l'aperçu du navigateur, sur les fichiers entiers.
 app.post('/api/flow/run', auth('agent'), wrap((req, res) => {
-  const { nodes = [], main, links = [], name, format, toTable } = req.body || {};
+  const { nodes = [], main, links = [], name, format, toTable, appendTo, query } = req.body || {};
   if (!Array.isArray(nodes) || !nodes.length || nodes.length > 10 || !Array.isArray(links) || links.length > 20 || !nodes.includes(main)) throw new Error('bad_flow');
   const data = {};
   for (const id of nodes) {
     const sid = String(id);
     data[sid] = sid.startsWith('t:') ? tableDataset(Number(sid.slice(2)), 0, req.user) : GAME.dataset(sid.replace(/^f:/, ''), 0, req.user);
   }
-  const out = FLOW.run(data, { main: String(main), links: links.map((l, i) => ({ id: String(l.id || i), a: String(l.a), ca: String(l.ca), b: String(l.b), cb: String(l.cb), mode: String(l.mode || 'both') })) }).ds;
+  const str = (v, n) => String(v == null ? '' : v).slice(0, n || 200);
+  const cleanLinks = links.map((l, i) => ({
+    id: str(l.id || i, 60), a: str(l.a), b: str(l.b), ca: str(l.ca), cb: str(l.cb), mode: str(l.mode || 'both', 20),
+    join: FLOW.JOINS.includes(l.join) ? l.join : undefined,
+    keys: Array.isArray(l.keys) ? l.keys.slice(0, 8).map(k => ({ ca: str(k && k.ca), cb: str(k && k.cb) })) : undefined,
+  }));
+  let out;
+  if (query && typeof query === 'object') {
+    // requête « comme Access » : grille de champs, jointures, totaux, analyse croisée, doublons, union
+    const fields = (Array.isArray(query.fields) ? query.fields : []).slice(0, 60).map(f => ({
+      src: f.src != null ? str(f.src) : undefined, col: f.col != null ? str(f.col) : undefined, expr: f.expr != null ? str(f.expr, 500) : undefined,
+      flag: f.flag != null ? str(f.flag, 60) : undefined, show: f.show !== false, sort: f.sort === 'asc' || f.sort === 'desc' ? f.sort : '',
+      crit: str(f.crit, 300), or: str(f.or, 300), agg: FLOW.AGGS.includes(f.agg) ? f.agg : '', alias: str(f.alias, 80),
+      xt: ['row', 'col', 'val'].includes(f.xt) ? f.xt : '', key: !!f.key,
+    }));
+    const top = query.top && Number(query.top.n) > 0 ? { n: Math.min(1e6, Number(query.top.n)), pct: !!query.top.pct } : null;
+    out = FLOW.query(data, {
+      type: FLOW.TYPES.includes(query.type) ? query.type : 'select', main: String(main), nodes: nodes.map(String), links: cleanLinks, fields,
+      distinct: !!query.distinct, top, unionAll: query.unionAll !== false, unionSource: query.unionSource !== false,
+      then: FLOW.TYPES.includes(query.then) ? query.then : 'select',
+    }, { cap: 1000000 }).ds;
+  } else {
+    out = FLOW.run(data, { main: String(main), links: cleanLinks }).ds;
+  }
   const what = `${nodes.map(id => data[id].name).join(' × ')} : ${out.rows.length} lignes, colonnes : ${out.cols.map(c => c.name).join(', ').slice(0, 300)}`;
+  const quota = (incoming, target) => {
+    const maxRows = Number(process.env.MAX_ROWS || 0), maxTable = Number(process.env.MAX_TABLE_ROWS || 0);
+    if (maxRows) { const cur = db.prepare('select coalesce(sum(rows),0) n from tables_meta').get().n; if (cur + incoming > maxRows) return { error: 'quota_rows', rows: cur, incoming, limit: maxRows }; }
+    if (target && maxTable && target.rows + incoming > maxTable) return { error: 'quota_table', rows: target.rows, incoming, limit: maxTable };
+    if (!target) {
+      const lim = Number((db.prepare('select max_rows from users where id=?').get(req.user.id) || {}).max_rows || 0);
+      if (lim) { const cur = db.prepare('select coalesce(sum(rows),0) n from tables_meta where created_by=?').get(req.user.id).n; if (cur + incoming > lim) return { error: 'quota_user', rows: cur, incoming, limit: lim }; }
+    }
+    return null;
+  };
+  if (appendTo) {
+    // requête Ajout : verser le résultat dans une table existante, colonne par colonne (même nom)
+    const m = getMeta(Number(appendTo));
+    if (!out.cols.length) throw new Error('empty_result');
+    const over = quota(out.rows.length, m); if (over) return res.status(413).json(over);
+    const plan = out.cols.map(c => { const ex = m.cols.find(x => U.fold(x.name) === U.fold(c.name)); return ex ? ex.c : null; });
+    const keep = plan.map((c, i) => (c ? i : -1)).filter(i => i >= 0);
+    if (!keep.length) return res.status(409).json({ error: 'columns_mismatch', unknown: out.cols.map(c => c.name), cols: m.cols.map(c => ({ c: c.c, name: c.name })) });
+    D.insertRows(m.id, keep.map(i => plan[i]), m.key_c, out.rows.map(r => keep.map(i => (r[i] == null ? '' : r[i]))));
+    const n = D.refreshCount(m.id);
+    const skipped = out.cols.filter((c, i) => !plan[i]).map(c => c.name);
+    audit(req.user, 'flow_append', `${m.name} +${out.rows.length} ← ${what}`);
+    return res.json({ table: m.id, rows: out.rows.length, total: n, skipped });
+  }
   if (toTable) {
     if (!out.cols.length) throw new Error('empty_result');
     if (out.rows.length > 1000000) throw new Error('too_many_rows');
+    const over = quota(out.rows.length, null); if (over) return res.status(413).json(over);
     const tid = D.createTable(String(toTable || name || 'Croisement').slice(0, 120), 'croiser', out.cols.map(c => ({ name: c.name, type: c.type })), null, req.user.id);
     D.insertRows(tid, out.cols.map(c => c.c), null, out.rows.map(r => r.map(v => (v == null ? '' : v))));
     D.refreshCount(tid);
