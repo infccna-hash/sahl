@@ -51,6 +51,20 @@
     xp: ['XP', 'نقطة'],
     trophies: ['Trophées', 'كؤوس'],
     newTag: ['NOUVEAU', 'جديد'],
+    forYou: ['Pour toi', 'لك'],
+    replay: ['Rejouer ma dernière recette', 'إعادة آخر وصفة'],
+    replayN: ['{n} cartes · {d}', '{n} بطاقات · {d}'],
+    missions: ['Missions', 'المهام'],
+    missionDone: ['Mission accomplie !', 'تمت المهمة!'],
+    allDone: ['Toutes les missions sont faites. Bravo !', 'أنجزت كل المهام. أحسنت!'],
+    stepView: ['Aperçu après l’étape {n}', 'المعاينة بعد الخطوة {n}'],
+    seeFinal: ['Voir le résultat final', 'عرض النتيجة النهائية'],
+    stepHint: ['Touchez une étape pour voir le fichier juste après elle.', 'المس خطوة لرؤية الملف بعدها مباشرة.'],
+    missingCol: ['Colonne « {x} » introuvable à cette étape', 'العمود «{x}» غير موجود في هذه الخطوة'],
+    stepFail: ['Cette carte n’a pas pu s’appliquer : {x}', 'تعذر تطبيق هذه البطاقة: {x}'],
+    badSteps: ['{n} carte(s) du combo ont un souci : elles sont ignorées dans l’aperçu.', '{n} بطاقة في التسلسل فيها مشكلة: تم تجاهلها في المعاينة.'],
+    manyTrophies: ['{n} nouveaux trophées : {x}', '{n} كؤوس جديدة: {x}'],
+    cardsLbl: ['cartes', 'بطاقات'],
     cardsFound: ['cartes découvertes', 'بطاقة مكتشفة'],
     nextLvl: ['prochain niveau', 'المستوى التالي'],
     maxLvl: ['niveau maximum', 'أعلى مستوى'],
@@ -100,7 +114,7 @@
   const S = {
     files: [], tables: [], saves: [], ds: null, srcId: '', otherId: '', otherDs: null,
     chain: [], undo: [], prog: { xp: 0, level: 'Débutant', used: [], trophies: [] },
-    runs: 0, combos: 0, limit: 2000, el: null, tab: 'all', q: '',
+    runs: 0, combos: 0, limit: 2000, el: null, tab: 'for', q: '', focus: -1, errs: {},
   };
 
   /* ------------------------------------------------------------- chargement */
@@ -115,7 +129,7 @@
     S.prog = Object.assign({ xp: 0, level: 'Débutant', used: [], trophies: [] }, prog);
   }
   async function loadSrc(id) {
-    S.srcId = id; S.ds = null; S.chain = []; S.otherId = ''; S.otherDs = null;
+    S.srcId = id; S.ds = null; S.chain = []; S.focus = -1; S.otherId = ''; S.otherDs = null;
     if (!id) { paint(); return; }
     const r = await A.api('GET', '/game/data?limit=' + S.limit + '&file=' + encodeURIComponent(id));
     S.ds = { cols: r.cols, rows: r.rows, name: r.name };
@@ -129,17 +143,37 @@
   }
 
   /* ------------------------------------------------------------------ aperçu */
-  function applyChain(base) {
-    const src = base || S.ds;
-    if (!src) return { ds: null, err: null };
-    try {
-      const out = C.apply(src, S.chain, { other: () => S.otherDs, saved: S.saves, preview: true });
-      return { ds: out.ds, err: null };
-    } catch (e) {
-      return { ds: src, err: e };
+  // Column codes a step points at (its own parameters), to name a missing column instead of failing silently.
+  function stepCols(st) {
+    const c = C.get(st.card, { saved: S.saves }); const out = [];
+    for (const p of paramsOf(c)) {
+      const v = st.p && st.p[p.k];
+      if (p.type === 'col' && v) out.push(v);
+      if (p.type === 'cols' && Array.isArray(v)) out.push(...v);
     }
+    return out;
+  }
+  // Runs the combo one card at a time. upto = index of the last step to apply (-1 = all).
+  function applyChain(base, upto) {
+    const src = base || S.ds;
+    if (!src) return { ds: null, err: null, errs: {} };
+    const ctx = { other: () => S.otherDs, saved: S.saves, preview: true };
+    let cur = src; const errs = {};
+    const last = upto == null || upto < 0 ? S.chain.length - 1 : Math.min(upto, S.chain.length - 1);
+    for (let i = 0; i <= last; i++) {
+      const st = S.chain[i]; if (!st || st.off) continue;
+      const miss = stepCols(st).find(code => !cur.cols.some(c => c.c === code));
+      if (miss) { const nm = (S.ds && S.ds.cols.find(c => c.c === miss) || {}).name || miss; errs[i] = t('missingCol').replace('{x}', nm); continue; }
+      try { cur = C.apply(cur, [st], ctx).ds; } catch (e) { errs[i] = t('stepFail').replace('{x}', e.message); }
+    }
+    if (upto == null || upto < 0) S.errs = errs;
+    return { ds: cur, err: null, errs };
   }
   const deckCards = () => C.list({ saved: S.saves });
+  // 14 "cell" cards (trim, upper, lower, accents, digits, replace, fill…) work on p.col but do not declare it:
+  // without this they were played with no column and changed nothing.
+  const COL_PARAM = { k: 'col', type: 'col', label: { fr: 'Colonne', ar: 'العمود' } };
+  const paramsOf = c => (!c ? [] : c.needs === 'col' && !(c.params || []).some(p => p.k === 'col') ? [COL_PARAM, ...(c.params || [])] : (c.params || []));
 
   /* ------------------------------------------------------------------- coquille */
   function sourceOptions(sel) {
@@ -167,6 +201,7 @@
           </div>
         </div>
         <section class="combo" id="atcombo"></section>
+        <section class="quests" id="atquests"></section>
         <section class="sugg" id="atsugg"></section>
       </aside>
 
@@ -181,7 +216,7 @@
 
       <section class="pv" id="atpv"></section>
     </div>
-    <div class="burst" id="atburst"></div>`;
+    <div class="burst" id="atburst"></div><div class="mbar" id="atmbar" hidden></div>`;
   }
 
   /* -------------------------------------------------------------------- rail */
@@ -213,9 +248,10 @@
       const c = cards.find(x => x.id === st.card);
       const label = c ? lab(c.label) || c.label.fr : st.card;
       const sub = stepParams(st, c);
-      return `<div class="step ${st.off ? 'off' : ''}" draggable="true" data-i="${i}" style="--c:${(c && c.color) || 'var(--brand)'}">
+      const er = S.errs[i];
+      return `<div class="step ${st.off ? 'off' : ''}${er ? ' err' : ''}${S.focus === i ? ' focus' : ''}" draggable="true" data-i="${i}" data-view="${i}" style="--c:${(c && c.color) || 'var(--brand)'}" title="${A.esc(t('stepHint'))}">
         <span class="num">${i + 1}</span><span class="se" aria-hidden="true">${emojiFor(c)}</span>
-        <div class="txt"><b>${A.esc(label)}</b>${sub ? `<span>${A.esc(sub)}</span>` : ''}</div>
+        <div class="txt"><b>${A.esc(label)}</b>${sub ? `<span>${A.esc(sub)}</span>` : ''}${er ? `<em class="serr">⚠ ${A.esc(er)}</em>` : ''}</div>
         <div class="ops">
           <button data-off="${i}" title="${st.off ? t('resume') : t('pause')}">${st.off ? '▶' : '❚❚'}</button>
           <button data-del="${i}" title="${t('remove')}">${A.icon('x')}</button>
@@ -224,18 +260,21 @@
     const live = S.chain.filter(x => !x.off).length;
     el.innerHTML = `<div class="c-head"><b>🔗 ${t('combo')}${S.chain.length ? ' · ' + S.chain.length : ''}</b>${live >= 2 ? `<span class="cx${live >= 5 ? ' hot' : ''}">${t('comboX').replace('{n}', live)}</span>` : ''}
         ${S.chain.length ? `<button id="atreset">${t('reset')}</button>` : ''}</div>
-      <div class="steps" id="atstrip">${rows || `<div class="steps-empty">${t('emptyCombo')}</div>`}</div>
+      <div class="steps" id="atstrip">${rows || `<div class="steps-empty">${t('emptyCombo')}</div>${lastRecipe() && S.ds ? `<button class="replay" id="atreplay">🔁 ${t('replay')}<small>${A.esc(t('replayN').replace('{n}', lastRecipe().chain.length).replace('{d}', new Date(lastRecipe().at).toLocaleDateString(L() ? 'ar-DZ' : 'fr-FR')))}</small></button>` : ''}`}</div>
       <div class="c-foot">
         <button id="atrun" class="primary" ${S.ds && S.chain.length && A.can('agent') ? '' : 'disabled'}>▶ ${t('play')}</button>
         <button id="atsave" ${S.chain.length && A.can('agent') ? '' : 'disabled'}>⭐ ${t('saveCard')}</button>
       </div>`;
+    // phones: a bar that stays at the bottom with the combo size and the play button
+    const mb = S.el.querySelector('#atmbar');
+    if (mb) { mb.hidden = !S.chain.length; mb.innerHTML = `<b>🔗 ${S.chain.length} ${t('cardsLbl')}</b><button data-tocombo>${t('combo')}</button><button class="primary" data-mrun ${S.ds && S.chain.length && A.can('agent') ? '' : 'disabled'}>▶</button>`; }
     wireCombo();
   }
 
   function stepParams(st, c) {
-    if (!c || !c.params || !c.params.length) return '';
+    if (!c || !paramsOf(c).length) return '';
     const parts = [];
-    for (const p of c.params) {
+    for (const p of paramsOf(c)) {
       const v = st.p && st.p[p.k];
       if (v == null || v === '') continue;
       if (p.type === 'col') parts.push(colName(v));
@@ -270,6 +309,30 @@
     }
     return out;
   }
+  const QUESTS = [
+    ['clean3', ['Nettoie un fichier avec 3 cartes « Nettoyer »', 'نظّف ملفاً بـ 3 بطاقات «تنظيف»'], ch => ch.filter(s => (C.get(s.card, { saved: S.saves }) || {}).group === 'clean').length >= 3],
+    ['dupes', ['Trouve ou supprime les doublons', 'اعثر على المكررات أو احذفها'], ch => ch.some(s => /^(dedupe|dedupeCol|dupesOnly)$/.test(s.card))],
+    ['calc', ['Calcule une nouvelle colonne', 'احسب عموداً جديداً'], ch => ch.some(s => /^(magic|arith|age|percent|daysBetween|extract)$/.test(s.card))],
+    ['sum', ['Fais un résumé par groupe', 'أنشئ ملخصاً حسب المجموعات'], ch => ch.some(s => /^(groupCount|groupSum|topValues|countByYear|distinct)$/.test(s.card))],
+    ['join', ['Combine deux fichiers', 'ادمج ملفين'], ch => ch.some(s => (C.get(s.card, { saved: S.saves }) || {}).group === 'join')],
+    ['run', ['Joue un combo sur le fichier entier', 'شغّل تسلسلاً على الملف كاملاً'], () => S.runs > 0 || S.prog.trophies.includes('run1')],
+  ];
+  const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } return v; };
+  const questsDone = () => store('combo_quests') || [];
+  function checkQuests() {
+    const done = questsDone(); let gained = 0;
+    for (const [id, , test] of QUESTS) if (!done.includes(id) && test(S.chain.filter(s => !s.off))) { done.push(id); gained += 25; }
+    if (gained) { store('combo_quests', done); S.prog.xp += gained; float('🎯 ' + t('missionDone') + ' +' + gained + ' ' + t('xp'), 'big'); saveProg(); renderQuests(); renderLevel(); }
+  }
+  function renderQuests() {
+    const el = S.el.querySelector('#atquests'); if (!el) return;
+    const done = questsDone(), next = QUESTS.find(q => !done.includes(q[0]));
+    el.innerHTML = `<h4>🎯 ${t('missions')} <span>${done.length}/${QUESTS.length}</span></h4><div class="qbar"><i style="width:${Math.round(done.length / QUESTS.length * 100)}%"></i></div>
+      ${next ? `<ol>${QUESTS.map(q => `<li class="${done.includes(q[0]) ? 'ok' : q === next ? 'next' : ''}">${done.includes(q[0]) ? '✅' : q === next ? '👉' : '⬜'} ${A.esc(q[1][L()])}</li>`).join('')}</ol>` : `<p>${t('allDone')}</p>`}`;
+  }
+  const lastRecipe = () => { const r = store('combo_last'); return r && Array.isArray(r.chain) && r.chain.length ? r : null; };
+  const keepRecipe = () => store('combo_last', { chain: JSON.parse(JSON.stringify(S.chain)), at: Date.now() });
+
   function renderSuggest() {
     const el = S.el.querySelector('#atsugg');
     if (!el) return;
@@ -292,9 +355,9 @@
     if (!el) return;
     const cards = deckCards();
     const gc = id => ((C.GROUPS.find(g => g.id === id) || {}).color) || (cards.find(c => c.group === id) || {}).color || 'var(--brand)';
-    const tab = (id, label, n) => `<button class="tab ${S.tab === id ? 'on' : ''}" data-tab="${id}" style="--c:${id === 'all' ? 'var(--brand)' : gc(id)}"><span class="te" aria-hidden="true">${id === 'all' ? '🃏' : GROUP_EMOJI[id] || '🃏'}</span>${A.esc(label)}<b>${n}</b></button>`;
+    const tab = (id, label, n) => `<button class="tab ${S.tab === id ? 'on' : ''}" data-tab="${id}" style="--c:${id === 'all' ? 'var(--brand)' : id === 'for' ? '#e0457b' : gc(id)}"><span class="te" aria-hidden="true">${id === 'all' ? '🃏' : id === 'for' ? '⚡' : GROUP_EMOJI[id] || '🃏'}</span>${A.esc(label)}<b>${n}</b></button>`;
     const groups = C.GROUPS.filter(g => cards.some(c => c.group === g.id && !c.custom));
-    el.innerHTML = tab('all', t('all'), cards.length)
+    el.innerHTML = tab('for', t('forYou'), forYou().length) + tab('all', t('all'), cards.length)
       + groups.map(g => tab(g.id, lab(g.label) || g.id, cards.filter(c => c.group === g.id && !c.custom).length)).join('');
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; paint(); });
     const mine = S.el.querySelector('#atmine');
@@ -308,6 +371,12 @@
     }
   }
 
+  // The fixes this file needs, then the cards beginners use most
+  const STARTER = ['trim', 'dedupeCol', 'proper', 'fill', 'sortAsc', 'contains', 'keepCols', 'splitCol', 'mergeCols', 'groupCount', 'magic', 'lookup', 'age', 'totalRow'];
+  function forYou() {
+    const ids = [...(S.ds ? tidySuggest(C.suggest(S.ds)).map(s => s.card) : []), ...STARTER];
+    return [...new Set(ids)].map(id => C.get(id, { saved: S.saves })).filter(Boolean);
+  }
   function renderDeck() {
     const el = S.el.querySelector('#atdeck');
     if (!el) return;
@@ -320,7 +389,8 @@
       return l.includes(q) || d.includes(q) || String(c.id).toLowerCase().includes(q);
     };
     let list = cards.filter(hit);
-    if (S.tab === 'custom') list = list.filter(c => c.custom);
+    if (S.tab === 'for') { const f = forYou().map(c => c.id); list = list.filter(c => f.includes(c.id)).sort((a, b) => f.indexOf(a.id) - f.indexOf(b.id)); }
+    else if (S.tab === 'custom') list = list.filter(c => c.custom);
     else if (S.tab !== 'all') list = list.filter(c => c.group === S.tab);
     if (!list.length) { el.innerHTML = `<div class="deck-empty">${t('noResult')}</div>`; return; }
     let h = '';
@@ -356,7 +426,9 @@
       el.innerHTML = `<div class="pv-head"><h3>${t('preview')}</h3></div><div class="pv-empty">${t('pickT')}</div>`;
       return;
     }
-    const { ds, err } = applyChain();
+    const full = applyChain(); const nbad = Object.keys(full.errs).length;
+    const focus = S.focus >= 0 && S.focus < S.chain.length ? S.focus : -1; if (focus < 0) S.focus = -1;
+    const { ds, err } = focus >= 0 ? applyChain(null, focus) : full;
     if (err) {
       el.innerHTML = `<div class="pv-head"><h3>${t('preview')}</h3></div>
         <div class="pv-err">${t('err')} <code>${A.esc(err.message)}</code></div>`;
@@ -374,12 +446,15 @@
           <button id="atundo" class="ghost" ${S.undo.length ? '' : 'disabled'}>${A.icon('x')}${t('undo')}</button>
           <button id="attbl" class="ghost" ${S.chain.length && A.can('agent') ? '' : 'disabled'}>${A.icon('table')}${t('toTable')}</button>
         </div></div>
+      ${focus >= 0 ? `<div class="pv-focus">🔍 ${t('stepView').replace('{n}', focus + 1)} <button id="atfinal">${t('seeFinal')}</button></div>` : ''}
+      ${nbad ? `<div class="pv-warn">⚠ ${t('badSteps').replace('{n}', nbad)}</div>` : ''}
       <div class="pv-scroll"><table>
         <thead><tr><th class="rn">#</th>${ds.cols.map(c => `<th>${newCols.has(c.c) ? '<i class="cdot"></i>' : ''}${A.esc(c.name)}</th>`).join('')}</tr></thead>
         <tbody>${show.map((r, i) => `<tr><td class="rn">${i + 1}</td>${ds.cols.map((c, j) => `<td class="${c.type === 'number' ? 'mono' : ''}">${A.esc(String(r[j] == null ? '' : r[j]).slice(0, 120))}</td>`).join('')}</tr>`).join('')}</tbody>
       </table></div>
       <div class="pv-foot"><span class="note">${t('limitNote').replace('{n}', A.N(S.limit))}</span></div>`;
     const un = el.querySelector('#atundo'); if (un) un.onclick = undo;
+    const fi = el.querySelector('#atfinal'); if (fi) fi.onclick = () => { S.focus = -1; paint(); };
     const tb = el.querySelector('#attbl'); if (tb) tb.onclick = makeTable;
   }
 
@@ -400,7 +475,7 @@
 
   function paint() {
     if (!S.el) return;
-    renderFileCard(); renderCombo(); renderSuggest(); renderTabs(); renderDeck(); renderPreview(); renderLevel();
+    renderFileCard(); renderPreview(); renderCombo(); renderQuests(); renderSuggest(); renderTabs(); renderDeck(); renderLevel();
   }
 
   /* -------------------------------------------------------------- combo ops */
@@ -416,12 +491,12 @@
     S.chain.push({ card: cardId, p: p || autoParams(c), off: false });
     markUsed(cardId);
     if (S.chain.filter(x => !x.off).length % 3 === 0) burst('COMBO ×' + S.chain.filter(x => !x.off).length);
-    paint(); saveProg();
+    paint(); saveProg(); checkQuests();
   }
   function autoParams(c) {
     const p = C.defaults(c);
     if (!S.ds) return p;
-    for (const prm of c.params || []) {
+    for (const prm of paramsOf(c)) {
       if (prm.type === 'col' && !p[prm.k]) {
         const guess = guessCol(c.id, prm.k);
         if (guess) p[prm.k] = guess;
@@ -468,7 +543,10 @@
     S.prog.level = levelOf(S.prog.xp)[1][0];
     const grp = new Set(S.prog.used.map(id => (C.get(id, { saved: S.saves }) || {}).group).filter(Boolean));
     const ctx = { xp: S.prog.xp, used: S.prog.used, combos: S.combos, runs: S.runs, saves: S.saves.length, groups: { clean: grp.has('clean'), find: grp.has('find'), join: grp.has('join') } };
-    for (const [id, fn, fr] of TROPHIES) if (!S.prog.trophies.includes(id) && fn(ctx)) { S.prog.trophies.push(id); A.toast('🏆 ' + fr, 'good'); }
+    const fresh = [];
+    for (const [id, fn, fr, ar] of TROPHIES) if (!S.prog.trophies.includes(id) && fn(ctx)) { S.prog.trophies.push(id); fresh.push((TROPHY_EMOJI[id] || '🏆') + ' ' + (L() ? ar : fr)); }
+    if (fresh.length === 1) A.toast('🏆 ' + fresh[0], 'good');
+    else if (fresh.length > 1) A.toast('🏆 ' + t('manyTrophies').replace('{n}', fresh.length).replace('{x}', fresh.join(', ')), 'good');
     try { await A.api('POST', '/game/progress', { xp: S.prog.xp, level: String(levelOf(S.prog.xp)[1]), used: S.prog.used, trophies: S.prog.trophies }); } catch (e) { }
   }
 
@@ -478,13 +556,13 @@
     if (!c) return;
     if (c.custom) { addStep(id, {}); return; }
     if (!S.ds) { A.toast(t('needFile')); return; }
-    if (!(c.params || []).length) { addStep(c.id, {}); return; }
+    if (!paramsOf(c).length) { addStep(c.id, {}); return; }
     const p = Object.assign(autoParams(c), init || {});
     const fields = [];
     if (c.group === 'join') {
       fields.push(`<div class="fld"><label>${t('other')}</label><select id="cat"><option value="">—</option>${sourceOptions(S.otherId)}</select></div>`);
     }
-    for (const prm of c.params || []) {
+    for (const prm of paramsOf(c)) {
       const v = p[prm.k] != null ? p[prm.k] : (prm.def != null ? prm.def : '');
       if (prm.type === 'col') {
         fields.push(`<div class="fld"><label>${A.esc(lab(prm.label))}</label><select data-k="${prm.k}">${S.ds.cols.map(x => `<option value="${x.c}"${x.c === v ? ' selected' : ''}>${A.esc(x.name)}</option>`).join('')}</select></div>`);
@@ -537,7 +615,7 @@
     const mini = () => {
       const box = host.querySelector('#catp');
       try {
-        const out = C.apply(S.ds, [{ card: c.id, p: read() }], { other: () => S.otherDs, saved: S.saves });
+        const out = C.apply(applyChain().ds || S.ds, [{ card: c.id, p: read() }], { other: () => S.otherDs, saved: S.saves });
         const a = S.ds.rows.length, b = out.ds.rows.length, nc = out.ds.cols.length - S.ds.cols.length;
         const sample = out.ds.rows[0] || [];
         box.innerHTML = `${t('fullReport').replace('{a}', A.N(a)).replace('{b}', A.N(b))}${nc ? ` · +${nc} ${nc > 1 ? t('cols') : t('col')}` : ''}
@@ -572,7 +650,7 @@
       const blob = new Blob([buf.body], { type: 'application/octet-stream' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = buf.filename || 'atelier.xlsx';
       document.body.appendChild(a); a.click(); a.remove();
-      S.runs++; S.prog.xp += 30; A.toast(t('done'), 'good'); confetti(); float('+30 ' + t('xp'), 'big'); saveProg(); paint();
+      S.runs++; S.prog.xp += 30; keepRecipe(); A.toast(t('done'), 'good'); confetti(); float('+30 ' + t('xp'), 'big'); saveProg(); checkQuests(); paint();
     } catch (e) { A.fail(e); }
   }
   async function makeTable() {
@@ -582,7 +660,7 @@
     try {
       const r = await A.api('POST', '/game/run', { file: S.srcId, chain: S.chain, other: S.otherId || undefined, name, toTable: name });
       A.toast(t('tableDone').replace('{n}', A.N(r.rows)), 'good');
-      S.runs++; S.prog.xp += 30; confetti(); float('+30 ' + t('xp'), 'big'); saveProg();
+      S.runs++; S.prog.xp += 30; keepRecipe(); confetti(); float('+30 ' + t('xp'), 'big'); saveProg(); checkQuests();
       await loadLists(); paint();
     } catch (e) { A.fail(e); }
   }
@@ -603,7 +681,12 @@
     const el = S.el;
     el.querySelectorAll('[data-del]').forEach(b => b.onclick = e => { e.stopPropagation(); snapshot(); S.chain.splice(Number(b.dataset.del), 1); paint(); });
     el.querySelectorAll('[data-off]').forEach(b => b.onclick = e => { e.stopPropagation(); snapshot(); const i = Number(b.dataset.off); S.chain[i].off = !S.chain[i].off; paint(); });
-    const rs = el.querySelector('#atreset'); if (rs) rs.onclick = () => { snapshot(); S.chain = []; paint(); };
+    const rs = el.querySelector('#atreset'); if (rs) rs.onclick = () => { snapshot(); S.chain = []; S.focus = -1; paint(); };
+    el.querySelectorAll('[data-view]').forEach(st => st.addEventListener('click', e => { if (e.target.closest('button')) return; const i = Number(st.dataset.view); S.focus = S.focus === i ? -1 : i; paint(); }));
+    const rp = el.querySelector('#atreplay'); if (rp) rp.onclick = () => { const r = lastRecipe(); if (!r) return; snapshot(); S.chain = JSON.parse(JSON.stringify(r.chain)); paint(); checkQuests(); };
+    const mbar = el.querySelector('#atmbar');
+    if (mbar) { const go = mbar.querySelector('[data-tocombo]'); if (go) go.onclick = () => el.querySelector('#atcombo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const mr = mbar.querySelector('[data-mrun]'); if (mr) mr.onclick = runFull; }
     const rn = el.querySelector('#atrun'); if (rn) rn.onclick = runFull;
     const sv = el.querySelector('#atsave'); if (sv) sv.onclick = saveCombo;
     const strip = el.querySelector('#atstrip');

@@ -1,8 +1,8 @@
-# Sahl (سهل) : vos fichiers, simplement
+# Combo 1.1 : vos fichiers Excel, comme un jeu de cartes
 
 Application web pour importer des fichiers (Excel, CSV, DBF), les garder dans une base de données, les **filtrer**, les **croiser par NIN**, les **nettoyer**, les **corriger** et obtenir des **statistiques intelligentes**, avec une interface très simple en **français et en arabe**.
 
-Pensée pour des agents qui ne sont pas à l’aise avec Excel ou Access.
+Pensée pour des personnes qui utilisent Excel sans le maîtriser : on choisit un fichier, on joue des cartes (nettoyer, trouver, calculer, combiner, résumer), on enchaîne des combos, et on récupère un fichier propre.
 
 ---
 
@@ -70,7 +70,17 @@ crontab -e
 # ajouter cette ligne :
 0 2 * * * cd /chemin/vers/sahl && docker compose exec -T app node server/backup.js
 ```
-Les copies sont dans le volume `sahl-data`, dossier `backups/`. Copiez-les régulièrement **hors du serveur** (disque chiffré, autre serveur).
+Les copies sont dans le volume `sahl-data`, dossier `backups/`.
+
+**Copie hors du serveur (fortement conseillé)** : montez un second disque ou un partage NAS et indiquez-le dans `BACKUP_COPY_DIR`. Chaque sauvegarde (nocturne, manuelle, avant suppression ou remplacement d’une table) y est aussi copiée, avec la même rotation. Exemple dans `docker-compose.yml` :
+```yaml
+    environment:
+      - BACKUP_COPY_DIR=/backup-copy
+    volumes:
+      - sahl-data:/data
+      - /mnt/nas/combo:/backup-copy      # second disque ou NAS monté sur l’hôte
+```
+Un échec de copie est écrit dans le journal du conteneur (`docker compose logs app`) sans bloquer la sauvegarde principale.
 
 Restaurer une copie :
 ```bash
@@ -108,7 +118,7 @@ Protections déjà intégrées :
 - Protection contre les requêtes falsifiées (en-tête obligatoire + cookie SameSite).
 - En-têtes de sécurité (CSP stricte, anti-iframe, HSTS en HTTPS).
 - Toutes les requêtes SQL sont paramétrées ; les noms de colonnes viennent uniquement de la base.
-- Journal de chaque action sensible.
+- Journal de chaque action sensible. Chaque **export** et chaque **table créée** depuis l’Atelier note qui, quand, depuis quel fichier, combien de lignes et **quelles colonnes** sont sorties : c’est la trace demandée en cas de contrôle.
 
 Pour aller plus loin : limiter l’accès au site aux adresses IP de l’agence (règle dans le `Caddyfile`), ou utiliser un VPN.
 
@@ -125,6 +135,7 @@ Pour aller plus loin : limiter l’accès au site aux adresses IP de l’agence 
 | `COOKIE_SECURE` | – | `1` pour n’envoyer le cookie qu’en HTTPS |
 | `TRUST_PROXY` | loopback | `1` derrière Caddy / un proxy |
 | `BACKUP_KEEP` | 30 | Nombre de sauvegardes conservées |
+| `BACKUP_COPY_DIR` | – | Second dossier (autre disque, NAS) où chaque sauvegarde est copiée |
 
 ## Technique
 Node.js 22 (Express) + SQLite intégré à Node (aucune base externe à installer). Une table SQLite par fichier importé. Lecture des fichiers dans un processus séparé pour ne pas bloquer les autres utilisateurs. Interface en HTML/CSS/JS sans framework, fonctionne sur PC, tablette et téléphone.
@@ -213,3 +224,18 @@ sur le fichier entier. Un compte en lecture seule peut jouer mais pas enregistre
 
 Migration 3 ajoute `game_files`, `game_saves`, `game_progress` — les tables et la bibliothèque
 existantes ne sont pas touchées.
+
+---
+
+## Combo 1.1 — le jeu, en plus clair
+
+- **Nom** : l’application s’appelle désormais **Combo** (version 1.1).
+- **Onglet « ⚡ Pour toi »** ouvert par défaut : les corrections dont ce fichier a besoin, puis les 14 cartes les plus utiles pour débuter.
+- **Missions** guidées (🎯, 6 étapes : nettoyer, doublons, calcul, résumé, combiner deux fichiers, jouer sur le fichier entier), chacune rapporte 25 XP.
+- **Rejouer ma dernière recette** : un bouton rejoue le dernier combo exécuté sur le nouveau fichier du mois.
+- **Toucher une étape** du combo affiche le fichier juste après cette carte (avant / après).
+- **Une carte qui ne s’applique pas** est marquée en rouge avec la raison (« Colonne « Montant » introuvable à cette étape ») et ignorée dans l’aperçu, au lieu d’un message technique.
+- **Plusieurs trophées d’un coup** : un seul message au lieu d’une pile.
+- **Téléphone** : les cartes viennent juste après le fichier ; une barre en bas garde le combo et le bouton ▶ à portée de pouce.
+- **Sauvegarde hors serveur** (`BACKUP_COPY_DIR`) et **journal des exports** détaillé (fichier source, colonnes).
+- L’aperçu dans la fiche d’une carte part désormais du résultat du combo en cours (et non du fichier brut).

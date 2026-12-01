@@ -38,12 +38,19 @@ body:has(.at) { background: var(--bg, #fbf7ef); background-color: #fbf7ef; backg
   .at { grid-template-columns: 272px minmax(0, 1fr); }
   .at > .pv { grid-column: 1 / -1; }
 }
+/* phones: file, then the cards, then the combo, missions, suggestions and the preview */
 @media (max-width: 860px) {
-  .at { grid-template-columns: 1fr; gap: 12px; }
-  .at > .rail { position: static; order: 1; }
-  .at > .pv { order: 2; }
-  .at > .work { order: 3; position: static; max-height: none; }
+  .at { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .at > .rail { display: contents; }
+  .at .filecard { order: 1; }
+  .at > .work { order: 2; position: static; max-height: none; }
+  .at .combo { order: 3; scroll-margin-top: 12px; }
+  .at .quests { order: 4; }
+  .at .sugg { order: 5; }
+  .at > .pv { order: 6; }
   .at .deck { min-height: 0; overflow: visible; }
+  .mbar:not([hidden]) { display: flex; }
+  body:has(.at) main { padding-bottom: 96px; }
 }
 
 /* éléments communs : boutons « jeu » (bord épais, ombre portée qui s'écrase au clic) */
@@ -118,7 +125,7 @@ body:has(.at) { background: var(--bg, #fbf7ef); background-color: #fbf7ef; backg
 .steps { display: grid; gap: 10px; position: relative; }
 .steps-empty { font-size: 13px; color: var(--muted); padding: 14px 8px; line-height: 1.5; text-align: center; border: 2px dashed var(--line); border-radius: var(--r2); background: #fdfbf7; }
 .step {
-  position: relative; display: grid; grid-template-columns: 24px 30px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  position: relative; display: grid; grid-template-columns: 24px 26px minmax(0, 1fr) auto; gap: 8px; align-items: center;
   background: var(--panel); border: 2px solid color-mix(in srgb, var(--c) 35%, #fff); border-inline-start: 7px solid var(--c);
   border-radius: 12px; padding: 8px; box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 22%, #fff);
   cursor: grab; animation: flyin .35s cubic-bezier(.2, .9, .3, 1.4);
@@ -130,8 +137,8 @@ body:has(.at) { background: var(--bg, #fbf7ef); background-color: #fbf7ef; backg
 .step .se { font-size: 22px; line-height: 1; text-align: center; background: none; }
 .step .txt { min-width: 0; display: grid; gap: 1px; }
 .step .txt b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.step .txt span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.step .ops { display: flex; gap: 3px; }
+.step .txt span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: none; padding: 0; }
+.step .ops { display: flex; flex-direction: column; gap: 3px; }
 .step .ops button { min-height: 28px; width: 28px; padding: 0; border-width: 1.5px; box-shadow: none; color: var(--muted); border-radius: 8px; font-size: 12px; display: grid; place-items: center; }
 .step .ops button svg { width: 14px; height: 14px; }
 .step .ops button:hover { color: var(--ink); border-color: var(--c); }
@@ -268,6 +275,41 @@ body:has(.at) { background: var(--bg, #fbf7ef); background-color: #fbf7ef; backg
 .sh-foot button { font-size: 14px; font-weight: 800; min-height: 42px; padding: 8px 16px; border-radius: 12px; border: 2px solid #e9e1d2; background: #fff; cursor: pointer; }
 .sh-foot .primary { background: linear-gradient(180deg, #2fc496, #14a37f); border-color: #14a37f; color: #fff; box-shadow: 0 4px 0 #0c6e55; }
 .sh-foot .primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #0c6e55; }
+
+/* ------------------------------------------------- erreurs, étape regardée */
+.step.err { border-color: #f3b4ab; border-inline-start-color: var(--danger); background: #fff6f5; }
+.serr { display: block; font-style: normal; font-size: 12px; font-weight: 700; color: var(--danger); white-space: normal; margin-top: 2px; }
+.step.focus { outline: 3px solid var(--gold); outline-offset: 2px; }
+.step { cursor: pointer; }
+.pv-focus, .pv-warn { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; font-size: 13px; font-weight: 700; border-bottom: 2px solid var(--line-2); }
+.pv-focus { background: var(--warn-bg); color: #7a5300; }
+.pv-focus button { margin-inline-start: auto; }
+.pv-warn { background: #fff6f5; color: var(--danger); }
+
+/* rejouer la dernière recette */
+.replay { display: grid; gap: 2px; width: 100%; margin-top: 10px; text-align: center; font-size: 14px !important; font-weight: 800 !important;
+  background: var(--warn-bg) !important; border-color: #f3d58d !important; box-shadow: 0 3px 0 #f3d58d !important; min-height: 48px !important; }
+.replay small { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* missions */
+.quests { background: var(--panel); border: 2px solid #e2d6f7; border-radius: var(--r3); padding: 14px; box-shadow: 0 3px 0 #e2d6f7; }
+.quests h4 { margin: 0 0 8px; font-size: 14px; font-weight: 800; color: #5b34c4; display: flex; align-items: center; gap: 8px; }
+.quests h4 span { margin-inline-start: auto; font-size: 13px; color: var(--muted); }
+.qbar { height: 8px; border-radius: 99px; background: #efe9fb; overflow: hidden; margin-block-end: 10px; }
+.qbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #8b5cf6, #e0457b); transition: width .6s; }
+.quests ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.quests li { font-size: 13px; color: var(--muted); line-height: 1.35; }
+.quests li.ok { text-decoration: line-through; opacity: .7; }
+.quests li.next { color: var(--ink); font-weight: 800; background: #f6f1ff; border-radius: 10px; padding: 6px 8px; }
+.quests p { margin: 0; font-size: 13px; font-weight: 700; }
+
+/* barre du bas sur téléphone */
+.mbar { display: none; position: fixed; inset-inline: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 80; align-items: center; gap: 8px;
+  background: #1d2433; color: #fff; border-radius: 18px; padding: 8px; padding-inline-start: 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.mbar b { flex: 1; font-size: 14px; }
+.mbar button { min-height: 40px; padding: 6px 14px; border-radius: 12px; border: 0; font-weight: 800; font-size: 14px; background: #fff; color: #1d2433; cursor: pointer; }
+.mbar .primary { background: #14a37f; color: #fff; }
+.mbar .primary:disabled { opacity: .5; }
 
 /* ------------------------------------------------------------- récompenses */
 .burst { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 100; }

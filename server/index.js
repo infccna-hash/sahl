@@ -661,12 +661,12 @@ app.post('/api/game/run', auth('agent'), wrap((req, res) => {
     const tid = D.createTable(String(toTable || name || 'Atelier').slice(0, 120), 'atelier', out.cols.map(c => ({ name: c.name, type: c.type })), null, req.user.id);
     D.insertRows(tid, out.cols.map(c => c.c), null, out.rows.map(r => r.map(v => (v == null ? '' : v))));
     D.refreshCount(tid);
-    audit(req.user, 'game_table', `${name || ''} ${out.rows.length} rows`);
+    audit(req.user, 'game_table', `${name || ''} ← ${ds.name || file} : ${out.rows.length} lignes, colonnes : ${out.cols.map(c => c.name).join(', ').slice(0, 300)}`);
     return res.json({ table: tid, rows: out.rows.length, cols: out.cols.length });
   }
   const r = GAME.buildOutput(out, { name: name || 'atelier', format });
   res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(r.filename)}`, 'X-Rows': String(out.rows.length), 'X-Format': r.format });
-  audit(req.user, 'game_run', `${chain.length} cartes, ${out.rows.length} lignes`);
+  audit(req.user, 'game_run', `export ${r.filename} ← ${ds.name || file} : ${chain.length} cartes, ${out.rows.length} lignes, colonnes : ${out.cols.map(c => c.name).join(', ').slice(0, 300)}`);
   res.send(r.buffer);
 }));
 app.get('/api/game/saves', auth(), (req, res) => res.json(savedCards(req.user.id)));
@@ -738,6 +738,6 @@ app.get(/^\/(?!api).*/, (req, res) => res.sendFile(path.join(__dirname, '..', 'p
 if (require.main === module) {
   SAFE.startDailyBackup();
   setInterval(() => { try { pruneAudit(Number(process.env.AUDIT_KEEP_DAYS || 365)); } catch (e) { /* never fatal */ } }, 24 * 3600e3).unref();
-  app.listen(PORT, () => console.log(`Sahl running on http://localhost:${PORT}`));
+  app.listen(PORT, () => console.log(`Combo 1.1 running on http://localhost:${PORT}`));
 }
 module.exports = app;

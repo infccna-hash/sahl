@@ -105,14 +105,14 @@ function setLang(l, save) {
   LANG = l === 'ar' ? 'ar' : 'fr';
   try { localStorage.setItem('sahl_lang', LANG); } catch (e) { /* ignore */ }
   document.documentElement.lang = LANG; document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
-  document.title = t('app');
+  document.title = t('app') + ' 1.1';
   if (save && S.user) api('PUT', '/me', { lang: LANG }).catch(() => {});
 }
 const NAV = [['atelier', 'cards', 'nav_atelier'], ['import', 'upload', 'nav_files', 'agent'], ['tables', 'table', 'tables']];
 const NAV_MORE = [['home', 'home', 'home'], ['person', 'person', 'person_nav'], ['cross', 'cross', 'cross'], ['clean', 'clean', 'clean', 'agent'], ['stats', 'chart', 'stats'], ['queries', 'bookmark', 'nav_queries'], ['trash', 'trash', 'trash_nav', 'agent'], ['users', 'users', 'users', 'admin'], ['audit', 'log', 'audit', 'admin']];
 function shell(h) {
   const cur = h.startsWith('t/') ? (h.endsWith('/stats') ? 'stats' : 'tables') : h.split('/')[0];
-  return `<header class="top"><div class="topin"><a class="logo" href="#/">${t('app')}<span>${LANG === 'ar' ? 'Sahl' : 'سهل'}</span></a>
+  return `<header class="top"><div class="topin"><a class="logo" href="#/">${t('app')}<span>1.1</span></a>
     <nav class="nav">${NAV.filter(n => !n[3] || can(n[3])).map(([k, ic, l]) => `<a href="#/${k}" class="${cur === k || (cur === 'atelier' && k === 'atelier') ? 'on' : ''}">${icon(ic)}${t(l)}</a>`).join('')}
       </nav>
     <details class="more"><summary>${icon('menu')}${t('more')}</summary><div class="menu">${NAV_MORE.filter(n => !n[3] || can(n[3])).map(([k, ic, l]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}">${icon(ic)}${t(l)}</a>`).join('')}</div></details>

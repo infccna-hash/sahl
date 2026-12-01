@@ -16,3 +16,11 @@ db.close();
 const keep = Number(process.env.BACKUP_KEEP || 30);
 fs.readdirSync(dir).filter(f => /^sahl-.*\.db$/.test(f)).sort().reverse().slice(keep).forEach(f => fs.rmSync(path.join(dir, f)));
 console.log('Backup written:', out);
+// second copy on another disk / NAS when BACKUP_COPY_DIR is set
+if (process.env.BACKUP_COPY_DIR) {
+  const to = process.env.BACKUP_COPY_DIR;
+  fs.mkdirSync(to, { recursive: true });
+  fs.copyFileSync(out, path.join(to, path.basename(out)));
+  fs.readdirSync(to).filter(f => /^sahl-.*\.db$/.test(f)).sort().reverse().slice(keep).forEach(f => fs.rmSync(path.join(to, f)));
+  console.log('Copy written:', path.join(to, path.basename(out)));
+}
