@@ -1,0 +1,34 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - TRUST_PROXY=1          # Caddy is in front of the app
+      - COOKIE_SECURE=1        # cookies sent over HTTPS only
+      - APP_URL=https://${DOMAIN:?Set DOMAIN in the .env file}
+    volumes:
+      - sahl-data:/data
+    expose:
+      - "3000"
+    stop_grace_period: 30s     # lets running imports finish cleanly
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+volumes:
+  sahl-data:
+  caddy-data:
+  caddy-config:
