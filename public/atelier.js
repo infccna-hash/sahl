@@ -50,6 +50,11 @@
     level: ['Niveau', 'المستوى'],
     xp: ['XP', 'نقطة'],
     trophies: ['Trophées', 'كؤوس'],
+    newTag: ['NOUVEAU', 'جديد'],
+    cardsFound: ['cartes découvertes', 'بطاقة مكتشفة'],
+    nextLvl: ['prochain niveau', 'المستوى التالي'],
+    maxLvl: ['niveau maximum', 'أعلى مستوى'],
+    comboX: ['COMBO ×{n}', 'تسلسل ×{n}'],
     err: ['Cette carte ne peut pas s’appliquer ici.', 'لا يمكن تطبيق هذه البطاقة هنا.'],
     fullReport: ['{a} → {b} lignes', '{a} → {b} سطراً'],
     formula: ['Formule', 'المعادلة'],
@@ -77,6 +82,18 @@
     ['joiner', x => x.groups.join, 'Assembleur', 'جامع'],
     ['legend', x => x.xp >= 3500, 'Légende', 'أسطورة'],
   ];
+  const GROUP_EMOJI = { clean: '🧹', find: '🔍', order: '↕️', cols: '🧱', calc: '🧮', join: '🧩', sum: '📊', out: '🎁' };
+  const CARD_EMOJI = {
+    trim: '🧽', spacesIn: '🫧', upper: '🔠', lower: '🔡', proper: '🎩', accents: '✨', digits: '🔢', replace: '🔁', fill: '🪣', noEmpty: '🗑️', dedupe: '👯', dedupeCol: '🧬', trimAll: '🧼', invisible: '👻', toText: '🔤',
+    contains: '🔎', notContains: '🚫', equals: '🎯', starts: '🚀', emptyRows: '🕳️', notEmpty: '✅', regex: '🧪', between: '📏', dupesOnly: '🕵️',
+    sortAsc: '🔼', sortDesc: '🔽', sortNum: '🔢', sortDate: '📅', reverse: '🔃', firstN: '✋', lastN: '🔚', everyNth: '🎲', sortLength: '📐',
+    keepCols: '🎯', dropCols: '❌', renameCol: '🏷️', copyCol: '📑', splitCol: '🪓', mergeCols: '🔗', leftN: '⬅️', rightN: '➡️', prefix: '⏮️', suffix: '⏭️', constCol: '➕', transpose: '🔄', moveFirst: '🥇',
+    arith: '➗', roundCol: '⭕', toNumber: '💯', age: '🎂', extract: '📆', dateFmt: '🗓️', daysBetween: '⏳', percent: '📈', maskNin: '🎭', magic: '🧙', toDate: '📅', concatRow: '🧵',
+    joinLeft: '🤝', joinInner: '💞', lookup: '🎣', present: '🙋', appendRows: '📚', conflicts: '⚔️',
+    groupCount: '🍰', groupSum: '🧺', distinct: '💎', topValues: '🏆', totalRow: '🧾', countAll: '🔢', profile: '🩺', countByYear: '📅', splitByValue: '🗂️',
+  };
+  const TROPHY_EMOJI = { first: '🎉', ten: '🔟', all: '👑', combo3: '🔥', combo5: '⚡', run1: '📦', run10: '🚚', save1: '⭐', save5: '🌟', xp500: '💪', xp2000: '🦾', cleaner: '🧹', hunter: '🕵️', joiner: '🧩', legend: '🐉' };
+  const emojiFor = c => (c && (CARD_EMOJI[c.id] || (c.custom ? '⭐' : GROUP_EMOJI[c.group]))) || '🃏';
   const GROUP_ICON = { clean: 'clean', find: 'search', order: 'log', cols: 'table', calc: 'chart', join: 'cross', sum: 'chart', out: 'download' };
   const iconFor = c => GROUP_ICON[c.group] || 'cards';
 
@@ -135,6 +152,7 @@
 
   function shell() {
     return `
+    <div class="hud"><details class="lvl" id="atlvl"><summary></summary><div class="lvlpop" id="atlvlpop"></div></details></div>
     <div class="at" id="atroot">
       <aside class="rail">
         <div class="filecard">
@@ -157,7 +175,6 @@
           <div class="tabs" id="attabs"></div>
           <div class="search">${A.icon('search')}<input id="atq" type="search" placeholder="${t('search')}" aria-label="${t('search')}"></div>
           <button class="tab mine" id="atmine" hidden></button>
-          <details class="lvl" id="atlvl"><summary></summary><div class="lvlpop" id="atlvlpop"></div></details>
         </div>
         <div class="deck" id="atdeck"></div>
       </section>
@@ -196,20 +213,21 @@
       const c = cards.find(x => x.id === st.card);
       const label = c ? lab(c.label) || c.label.fr : st.card;
       const sub = stepParams(st, c);
-      return `<div class="step ${st.off ? 'off' : ''}" draggable="true" data-i="${i}">
-        <span class="num">${i + 1}</span>
+      return `<div class="step ${st.off ? 'off' : ''}" draggable="true" data-i="${i}" style="--c:${(c && c.color) || 'var(--brand)'}">
+        <span class="num">${i + 1}</span><span class="se" aria-hidden="true">${emojiFor(c)}</span>
         <div class="txt"><b>${A.esc(label)}</b>${sub ? `<span>${A.esc(sub)}</span>` : ''}</div>
         <div class="ops">
           <button data-off="${i}" title="${st.off ? t('resume') : t('pause')}">${st.off ? '▶' : '❚❚'}</button>
           <button data-del="${i}" title="${t('remove')}">${A.icon('x')}</button>
         </div></div>`;
     }).join('');
-    el.innerHTML = `<div class="c-head"><b>${t('combo')}${S.chain.length ? ' · ' + S.chain.length : ''}</b>
+    const live = S.chain.filter(x => !x.off).length;
+    el.innerHTML = `<div class="c-head"><b>🔗 ${t('combo')}${S.chain.length ? ' · ' + S.chain.length : ''}</b>${live >= 2 ? `<span class="cx${live >= 5 ? ' hot' : ''}">${t('comboX').replace('{n}', live)}</span>` : ''}
         ${S.chain.length ? `<button id="atreset">${t('reset')}</button>` : ''}</div>
       <div class="steps" id="atstrip">${rows || `<div class="steps-empty">${t('emptyCombo')}</div>`}</div>
       <div class="c-foot">
-        <button id="atrun" class="primary" ${S.ds && S.chain.length && A.can('agent') ? '' : 'disabled'}>${t('play')}</button>
-        <button id="atsave" ${S.chain.length && A.can('agent') ? '' : 'disabled'}>${t('saveCard')}</button>
+        <button id="atrun" class="primary" ${S.ds && S.chain.length && A.can('agent') ? '' : 'disabled'}>▶ ${t('play')}</button>
+        <button id="atsave" ${S.chain.length && A.can('agent') ? '' : 'disabled'}>⭐ ${t('saveCard')}</button>
       </div>`;
     wireCombo();
   }
@@ -238,29 +256,20 @@
     return c ? c.name : code;
   }
 
-  // Le moteur signale les valeurs répétées de chaque colonne et joue « Doublons » (ligne entière)
-  // pour chacune : dans une colonne de catégorie c'est normal et ça ne supprime rien. On ne garde
-  // donc un doublon que pour une colonne qui ressemble à un identifiant (>=90% de valeurs uniques),
-  // et on joue « Doublons sur une colonne » sur cette colonne.
+  // The engine flags repeated values in every column and plays whole-row "Doublons" for each.
+  // Repeats are normal in a category column (Service, Commune): keep a duplicate suggestion only for
+  // identifier-like columns (mostly unique values) and play "Doublons sur une colonne" on that column.
   function tidySuggest(list) {
     const out = [];
     for (const s of list) {
       if (s.card !== 'dedupe') { out.push(s); continue; }
-      if (!S.ds || !s.col) continue;
-      const i = S.ds.cols.findIndex(c => c.c === s.col.c);
-      if (i < 0) continue;
+      const i = S.ds.cols.indexOf(s.col); if (i < 0) continue;
       const vals = S.ds.rows.slice(0, 500).map(r => r[i]).filter(v => v != null && String(v).trim() !== '');
       const distinct = new Set(vals.map(v => C.fold(v))).size;
-      // un identifiant n'a pas d'espace : « Agent 5 » est un nom, le dédupliquer supprimerait
-      // une vraie personne qui porte le même nom.
-      const tokenRatio = vals.filter(v => !/\s/.test(String(v).trim())).length / vals.length;
-      if (vals.length >= 5 && distinct >= vals.length * 0.9 && tokenRatio >= 0.9) {
-        out.push({ ...s, card: 'dedupeCol', p: { col: s.col.c } });
-      }
+      if (vals.length >= 5 && distinct >= vals.length * 0.9) out.push({ ...s, card: 'dedupeCol', p: { col: s.col.c } });
     }
     return out;
   }
-
   function renderSuggest() {
     const el = S.el.querySelector('#atsugg');
     if (!el) return;
@@ -282,7 +291,8 @@
     const el = S.el.querySelector('#attabs');
     if (!el) return;
     const cards = deckCards();
-    const tab = (id, label, n) => `<button class="tab ${S.tab === id ? 'on' : ''}" data-tab="${id}">${A.esc(label)}<b>${n}</b></button>`;
+    const gc = id => ((C.GROUPS.find(g => g.id === id) || {}).color) || (cards.find(c => c.group === id) || {}).color || 'var(--brand)';
+    const tab = (id, label, n) => `<button class="tab ${S.tab === id ? 'on' : ''}" data-tab="${id}" style="--c:${id === 'all' ? 'var(--brand)' : gc(id)}"><span class="te" aria-hidden="true">${id === 'all' ? '🃏' : GROUP_EMOJI[id] || '🃏'}</span>${A.esc(label)}<b>${n}</b></button>`;
     const groups = C.GROUPS.filter(g => cards.some(c => c.group === g.id && !c.custom));
     el.innerHTML = tab('all', t('all'), cards.length)
       + groups.map(g => tab(g.id, lab(g.label) || g.id, cards.filter(c => c.group === g.id && !c.custom).length)).join('');
@@ -331,9 +341,9 @@
     const seen = S.prog.used.includes(c.id);
     const label = lab(c.label) || c.label.fr;
     const dsc = lab(c.desc);
-    return `<article class="acard ${c.custom ? 'saved' : ''}" data-id="${A.esc(c.id)}" draggable="true" title="${A.esc(label)}${dsc ? ' — ' + A.esc(dsc) : ''}" style="--c:${c.color || 'var(--brand)'}">
-      ${seen ? '' : `<span class="dot" title="${t('fresh')}"></span>`}
-      <span class="ic">${A.icon(iconFor(c))}</span>
+    return `<article class="acard ${c.custom ? 'saved' : ''}${seen ? '' : ' fresh'}" data-id="${A.esc(c.id)}" draggable="true" title="${A.esc(label)}${dsc ? ' — ' + A.esc(dsc) : ''}" style="--c:${c.color || 'var(--brand)'}">
+      <span class="art" aria-hidden="true"><span class="emo">${emojiFor(c)}</span></span>
+      ${seen ? '' : `<span class="ribbon" title="${t('fresh')}">${t('newTag')}</span>`}
       <b>${A.esc(label)}</b>${dsc ? `<p>${A.esc(dsc)}</p>` : ''}
     </article>`;
   }
@@ -378,10 +388,14 @@
     if (!d) return;
     const lv = levelOf(S.prog.xp), nxt = LEVELS.find(l => l[0] > S.prog.xp);
     const pct = nxt ? Math.round((S.prog.xp - lv[0]) / (nxt[0] - lv[0]) * 100) : 100;
-    d.querySelector('summary').innerHTML = `<b>${A.esc(lv[1][L()] || lv[1][0])}</b>
-      <span class="xp">${A.N(S.prog.xp)} ${t('xp')}</span><span class="mini"><i style="width:${pct}%"></i></span>`;
+    const idx = LEVELS.indexOf(lv) + 1, found = S.prog.used.filter(id => C.CARDS.some(c => c.id === id)).length;
+    d.querySelector('summary').innerHTML = `<span class="medal">${idx}</span>
+      <span class="lv-t"><b>${A.esc(lv[1][L()] || lv[1][0])}</b><span class="mini"><i style="width:${pct}%"></i></span>
+        <span class="xp">${A.N(S.prog.xp)}${nxt ? ' / ' + A.N(nxt[0]) : ''} ${t('xp')} · ${nxt ? t('nextLvl') : t('maxLvl')}</span></span>
+      <span class="hb">🃏 <b>${found}</b>/${C.CARDS.length} <i>${t('cardsFound')}</i></span>
+      <span class="hb">🏆 <b>${S.prog.trophies.length}</b>/${TROPHIES.length} <i>${t('trophies')}</i></span>`;
     d.querySelector('#atlvlpop').innerHTML = `<h5>${t('trophies')} · ${S.prog.trophies.length}/${TROPHIES.length}</h5>
-      <div class="troph">${TROPHIES.map(([id, , fr, ar]) => `<span class="${S.prog.trophies.includes(id) ? 'on' : ''}" title="${A.esc(L() ? ar : fr)}">🏆</span>`).join('')}</div>`;
+      <div class="troph">${TROPHIES.map(([id, , fr, ar]) => `<span class="${S.prog.trophies.includes(id) ? 'on' : ''}" title="${A.esc(L() ? ar : fr)}"><em>${S.prog.trophies.includes(id) ? TROPHY_EMOJI[id] || '🏆' : '🔒'}</em><small>${A.esc(L() ? ar : fr)}</small></span>`).join('')}</div>`;
   }
 
   function paint() {
@@ -433,10 +447,20 @@
     const g = C.guessKey(S.ds, S.otherDs);
     return g ? g.col : null;
   }
-  function markUsed(id) { if (!S.prog.used.includes(id)) { S.prog.used.push(id); S.prog.xp += 10; } }
+  function markUsed(id) { if (!S.prog.used.includes(id)) { S.prog.used.push(id); S.prog.xp += 10; float('+10 ' + t('xp')); } }
+  function float(txt, cls) {
+    const d = document.createElement('div'); d.className = 'xpfloat ' + (cls || ''); d.textContent = txt;
+    document.body.appendChild(d); setTimeout(() => d.remove(), 1400);
+  }
+  function confetti() {
+    const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+    const cs = ['#0e7a62', '#0ea5e9', '#f59e0b', '#ec4899', '#8b5cf6', '#22c55e'];
+    for (let i = 0; i < 60; i++) { const p = document.createElement('i'); p.style.insetInlineStart = (Math.random() * 100) + '%'; p.style.background = cs[i % cs.length]; p.style.animationDelay = (Math.random() * .4) + 's'; p.style.animationDuration = (1.5 + Math.random() * 1.2) + 's'; box.appendChild(p); }
+    document.body.appendChild(box); setTimeout(() => box.remove(), 3200);
+  }
   function burst(txt) {
     const b = S.el && S.el.querySelector('#atburst'); if (!b) return;
-    b.innerHTML = `<span>${A.esc(txt)}</span>`;
+    b.innerHTML = `<span>🔥 ${A.esc(txt)}</span>`;
     setTimeout(() => { b.innerHTML = ''; }, 950);
     S.combos++;
   }
@@ -486,7 +510,7 @@
     host.className = 'sheet';
     host.innerHTML = `<div class="shade"></div>
       <div class="panel-sheet" style="--c:${c.color || 'var(--brand)'}">
-        <div class="sh-head"><span class="ic">${A.icon(iconFor(c))}</span>
+        <div class="sh-head"><span class="sh-art" aria-hidden="true">${emojiFor(c)}</span>
           <div><h3>${A.esc(lab(c.label))}</h3><p>${A.esc(lab(c.desc))}</p></div>
           <button class="sh-x" title="${t('cancel')}">×</button></div>
         <div class="sh-body">${fields.join('')}<div class="sh-prev" id="catp"></div></div>
@@ -548,7 +572,7 @@
       const blob = new Blob([buf.body], { type: 'application/octet-stream' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = buf.filename || 'atelier.xlsx';
       document.body.appendChild(a); a.click(); a.remove();
-      S.runs++; S.prog.xp += 30; A.toast(t('done'), 'good'); saveProg(); paint();
+      S.runs++; S.prog.xp += 30; A.toast(t('done'), 'good'); confetti(); float('+30 ' + t('xp'), 'big'); saveProg(); paint();
     } catch (e) { A.fail(e); }
   }
   async function makeTable() {
@@ -558,7 +582,7 @@
     try {
       const r = await A.api('POST', '/game/run', { file: S.srcId, chain: S.chain, other: S.otherId || undefined, name, toTable: name });
       A.toast(t('tableDone').replace('{n}', A.N(r.rows)), 'good');
-      S.runs++; S.prog.xp += 30; saveProg();
+      S.runs++; S.prog.xp += 30; confetti(); float('+30 ' + t('xp'), 'big'); saveProg();
       await loadLists(); paint();
     } catch (e) { A.fail(e); }
   }
