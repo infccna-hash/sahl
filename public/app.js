@@ -112,13 +112,13 @@ const NAV = [['atelier', 'cards', 'nav_atelier'], ['import', 'upload', 'nav_file
 const NAV_MORE = [['home', 'home', 'home'], ['person', 'person', 'person_nav'], ['cross', 'cross', 'cross'], ['clean', 'clean', 'clean', 'agent'], ['stats', 'chart', 'stats'], ['queries', 'bookmark', 'nav_queries'], ['trash', 'trash', 'trash_nav', 'agent'], ['users', 'users', 'users', 'admin'], ['audit', 'log', 'audit', 'admin']];
 function shell(h) {
   const cur = h.startsWith('t/') ? (h.endsWith('/stats') ? 'stats' : 'tables') : h.split('/')[0];
-  return `<header class="top"><div class="topin"><a class="logo" href="#/">${t('app')}<span>1.1</span></a>
-    <nav class="nav">${NAV.filter(n => !n[3] || can(n[3])).map(([k, ic, l]) => `<a href="#/${k}" class="${cur === k || (cur === 'atelier' && k === 'atelier') ? 'on' : ''}">${icon(ic)}${t(l)}</a>`).join('')}
+  return `<header class="top"><div class="topin"><a class="logo" href="#/"><span class="lg-ic" aria-hidden="true">🃏</span><b>${t('app')}</b><span>1.1</span></a>
+    <nav class="nav">${NAV.filter(n => !n[3] || can(n[3])).map(([k, ic, l]) => `<a href="#/${k}" data-k="${k}" class="${cur === k || (cur === 'atelier' && k === 'atelier') ? 'on' : ''}">${icon(ic)}${t(l)}</a>`).join('')}
       </nav>
-    <details class="more"><summary>${icon('menu')}${t('more')}</summary><div class="menu">${NAV_MORE.filter(n => !n[3] || can(n[3])).map(([k, ic, l]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}">${icon(ic)}${t(l)}</a>`).join('')}</div></details>
+    <details class="more"><summary class="${NAV_MORE.some(n => n[0] === cur) ? 'on' : ''}">${icon('menu')}${t('more')}</summary><div class="menu">${NAV_MORE.filter(n => !n[3] || can(n[3])).map(([k, ic, l]) => `<a href="#/${k}" data-k="${k}" class="${cur === k ? 'on' : ''}">${icon(ic)}<span>${t(l)}</span></a>`).join('')}</div></details>
     <div class="who"><button data-lang="${LANG === 'ar' ? 'fr' : 'ar'}" title="${t('language')}">${LANG === 'ar' ? 'FR' : 'ع'}</button>
     <a href="#/account" style="color:#fff;display:flex;gap:6px;align-items:center;text-decoration:none">${icon('user')}<span>${esc(S.user.name)}</span></a>
-    <button data-logout>${t('logout')}</button></div></div></header><main id="main"></main>`;
+    <button data-logout title="${t('logout')}"><span class="lo-t">${t('logout')}</span><span class="lo-i" aria-hidden="true">⏻</span></button></div></div></header><main id="main"></main>`;
 }
 const routes = [[/^$/, main => window.SahlAtelier.page(main)], [/^atelier$/, main => window.SahlAtelier.page(main)], [/^home$/, pageHome], [/^import$/, pageImport], [/^tables$/, pageTables], [/^t\/(\d+)$/, pageTable], [/^t\/(\d+)\/stats$/, pageStats],
   [/^stats$/, pageStatsPick], [/^cross$/, main => window.SahlAtelier.page(main, { cross: true })], [/^clean$/, pageClean], [/^queries$/, pageQueries], [/^person$/, pagePerson], [/^person\/(.+)$/, pagePerson], [/^trash$/, pageTrash], [/^users$/, pageUsers], [/^audit$/, pageAudit], [/^account$/, pageAccount]];
