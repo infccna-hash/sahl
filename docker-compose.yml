@@ -1,0 +1,37 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      - TRUST_PROXY=1          # Caddy is in front of the app
+      - COOKIE_SECURE=1        # cookies sent over HTTPS only
+      - MAX_UPLOAD_MB=300
+      - SESSION_HOURS=10
+      - MAX_ROWS=0            # 0 = pas de limite ; sinon nombre total de lignes acceptées
+      - MAX_TABLE_ROWS=0      # 0 = pas de limite ; sinon plafond par table
+      - AUDIT_KEEP_DAYS=365   # purge automatique du journal au-delà de ce délai
+      - BACKUP_KEEP=30        # nombre de sauvegardes conservées
+    volumes:
+      - sahl-data:/data
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN:?Set DOMAIN in the .env file}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+volumes:
+  sahl-data:
+  caddy-data:
+  caddy-config:
