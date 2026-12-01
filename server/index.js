@@ -737,6 +737,10 @@ app.post('/api/flow/run', auth('agent'), wrap((req, res) => {
   if (appendTo) {
     // requête Ajout : verser le résultat dans une table existante, colonne par colonne (même nom)
     const m = getMeta(Number(appendTo));
+    // Une requête Ajout écrit dans une table : elle doit appartenir à l'utilisateur qui la lance.
+    if (req.user.role !== 'admin' && m.created_by != null && Number(m.created_by) !== Number(req.user.id)) {
+      const e = new Error('not_found'); e.status = 404; throw e;
+    }
     if (!out.cols.length) throw new Error('empty_result');
     const over = quota(out.rows.length, m); if (over) return res.status(413).json(over);
     const plan = out.cols.map(c => { const ex = m.cols.find(x => U.fold(x.name) === U.fold(c.name)); return ex ? ex.c : null; });
