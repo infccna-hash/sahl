@@ -13,6 +13,8 @@ const INS = require('./insights');
 const SAFE = require('./safety');
 const GAME = require('./game');
 const CARDS = require('../public/shared/cards.js');
+require('../public/shared/cards-plus.js'); // Combo 1.1: extra cards, added to the same engine
+const FLOW = require('../public/shared/crossflow.js');
 
 const PORT = Number(process.env.PORT || 3000);
 const MAX_UPLOAD = Number(process.env.MAX_UPLOAD_MB || 300) * 1048576;
@@ -35,7 +37,7 @@ app.use((req, res, next) => {
 // garde des <script> versionnés périmés et fait croire qu'un correctif ne marche pas.
 app.get('/', (req, res) => {
   const dir = path.join(__dirname, '..', 'public');
-  const assets = ['app.css', 'atelier.css', 'i18n.js', 'app.js', 'shared/cards.js', 'atelier.js'];
+  const assets = ['app.css', 'atelier.css', 'crossflow.css', 'i18n.js', 'app.js', 'shared/cards.js', 'shared/cards-plus.js', 'shared/crossflow.js', 'atelier.js', 'crossflow-page.js'];
   let mtime = 0;
   for (const f of assets) { try { mtime = Math.max(mtime, fs.statSync(path.join(dir, f)).mtimeMs); } catch (e) {} }
   const v = Math.floor(mtime).toString(36);
@@ -672,6 +674,31 @@ app.post('/api/game/run', auth('agent'), wrap((req, res) => {
   const r = GAME.buildOutput(out, { name: name || 'atelier', format });
   res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(r.filename)}`, 'X-Rows': String(out.rows.length), 'X-Format': r.format });
   audit(req.user, 'game_run', `export ${r.filename} ← ${ds.name || file} : ${chain.length} cartes, ${out.rows.length} lignes, colonnes : ${out.cols.map(c => c.name).join(', ').slice(0, 300)}`);
+  res.send(r.buffer);
+}));
+// Croiser plusieurs fichiers (page « Croiser ») : même moteur que l'aperçu du navigateur, sur les fichiers entiers.
+app.post('/api/flow/run', auth('agent'), wrap((req, res) => {
+  const { nodes = [], main, links = [], name, format, toTable } = req.body || {};
+  if (!Array.isArray(nodes) || !nodes.length || nodes.length > 10 || !Array.isArray(links) || links.length > 20 || !nodes.includes(main)) throw new Error('bad_flow');
+  const data = {};
+  for (const id of nodes) {
+    const sid = String(id);
+    data[sid] = sid.startsWith('t:') ? tableDataset(Number(sid.slice(2)), 0) : GAME.dataset(sid.replace(/^f:/, ''), 0);
+  }
+  const out = FLOW.run(data, { main: String(main), links: links.map((l, i) => ({ id: String(l.id || i), a: String(l.a), ca: String(l.ca), b: String(l.b), cb: String(l.cb), mode: String(l.mode || 'both') })) }).ds;
+  const what = `${nodes.map(id => data[id].name).join(' × ')} : ${out.rows.length} lignes, colonnes : ${out.cols.map(c => c.name).join(', ').slice(0, 300)}`;
+  if (toTable) {
+    if (!out.cols.length) throw new Error('empty_result');
+    if (out.rows.length > 1000000) throw new Error('too_many_rows');
+    const tid = D.createTable(String(toTable || name || 'Croisement').slice(0, 120), 'croiser', out.cols.map(c => ({ name: c.name, type: c.type })), null, req.user.id);
+    D.insertRows(tid, out.cols.map(c => c.c), null, out.rows.map(r => r.map(v => (v == null ? '' : v))));
+    D.refreshCount(tid);
+    audit(req.user, 'flow_table', `${name || ''} ← ${what}`);
+    return res.json({ table: tid, rows: out.rows.length, cols: out.cols.length });
+  }
+  const r = GAME.buildOutput(out, { name: name || 'croisement', format });
+  res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(r.filename)}`, 'X-Rows': String(out.rows.length), 'X-Format': r.format });
+  audit(req.user, 'flow_run', `export ${r.filename} ← ${what}`);
   res.send(r.buffer);
 }));
 app.get('/api/game/saves', auth(), (req, res) => res.json(savedCards(req.user.id)));

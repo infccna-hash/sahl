@@ -10,6 +10,7 @@ const X = require('xlsx-js-style');
 const { db, DATA_DIR, now } = require('./db');
 const { csvText, isCsvName } = require('./util');
 const CARDS = require('../public/shared/cards.js');
+require('../public/shared/cards-plus.js');
 
 const FILES_DIR = path.join(DATA_DIR, 'files');
 fs.mkdirSync(FILES_DIR, { recursive: true });
