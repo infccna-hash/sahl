@@ -268,6 +268,18 @@ existantes ne sont pas touchées.
   `public/shared/crossflow.js` que l’aperçu) et chaque export est noté au journal (fichiers, lignes, colonnes).
 - Le tableau est gardé dans le navigateur.
 
+#### Barre de progression et bouton « Télécharger »
+
+- « Jouer sur le fichier entier », « Créer une table » (Atelier) et Télécharger / Créer une table / Ajouter à une table
+  (Croiser) tournent en **tâche de fond** : une fenêtre montre la barre de progression, l’étape en cours (lecture de chaque
+  fichier, carte n / N, croisement, écriture du fichier Excel ou de la table) et le temps écoulé. « Continuer en
+  arrière-plan » la réduit en une pastille dans le coin, qui devient « Prêt · Télécharger » à la fin.
+- Quand c’est fini : un gros bouton **⬇ Télécharger** (le fichier reste disponible 30 minutes), ou « Ouvrir la table » /
+  « Continuer dans l’Atelier ». L’aperçu de l’Atelier a aussi son bouton Télécharger.
+- API : `POST /api/job` (`kind: 'game' | 'flow'` + le même corps que `/api/game/run` ou `/api/flow/run`), `GET /api/job/:id`
+  (étape, %, résultat), `GET /api/job/:id/file`. Les anciennes routes directes restent inchangées. Fichiers dans
+  `DATA_DIR/jobs`, effacés après 30 minutes et au redémarrage ; 3 tâches en cours au plus par personne.
+
 #### Requêtes « comme Microsoft Access »
 
 - **Ruban** : type de requête *Sélection*, *Totaux* (Σ), *Analyse croisée*, *Doublons*, *Union* ; *Valeurs distinctes* ;

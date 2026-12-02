@@ -22,6 +22,7 @@
     emptyCombo: ['Aucune carte jouée. Choisissez une carte au centre, ou une suggestion ci-dessus.', 'لا توجد بطاقة. اختر بطاقة من الوسط أو اقتراحاً من الأعلى.'],
     play: ['Jouer sur le fichier entier', 'تشغيل على الملف كله'],
     toTable: ['Créer une table', 'إنشاء جدول'],
+    download: ['Télécharger', 'تنزيل'],
     saveCard: ['Enregistrer comme carte', 'حفظ كبطاقة'],
     reset: ['Recommencer', 'البدء من جديد'],
     undo: ['Défaire', 'تراجع'],
@@ -601,6 +602,7 @@
         <div class="pv-acts">
           <button id="atundo" class="ghost" ${S.undo.length ? '' : 'disabled'}>${A.icon('x')}${t('undo')}</button>
           <button id="attbl" class="ghost" ${S.chain.length && A.can('agent') ? '' : 'disabled'}>${A.icon('table')}${t('toTable')}</button>
+          <button id="atdl" class="pv-dl" ${S.chain.length && A.can('agent') ? '' : 'disabled'}>⬇ ${t('download')}</button>
         </div></div>
       ${focus >= 0 ? `<div class="pv-focus">🔍 ${t('stepView').replace('{n}', focus + 1)} <button id="atfinal">${t('seeFinal')}</button></div>` : ''}
       ${nbad ? `<div class="pv-warn">⚠ ${t('badSteps').replace('{n}', nbad)}</div>` : ''}
@@ -613,6 +615,7 @@
     const fi = el.querySelector('#atfinal'); if (fi) fi.onclick = () => { S.focus = -1; paint(); };
     el.querySelectorAll('[data-colmenu]').forEach(b => b.onclick = e => { e.stopPropagation(); colMenu(b, b.dataset.colmenu, ds); });
     const tb = el.querySelector('#attbl'); if (tb) tb.onclick = makeTable;
+    const dl = el.querySelector('#atdl'); if (dl) dl.onclick = runFull;
   }
 
   function renderLevel() {
@@ -1067,29 +1070,29 @@
   }
 
   /* ---------------------------------------------------------- exécution full */
+  const jobOpts = (title, more) => ({
+    title, icon: '🃏',
+    name: id => { const f = S.files.find(x => 'f:' + x.id === id), tb = S.tables.find(x => 't:' + x.id === id); return (f || tb || {}).name || id; },
+    card: id => { const c = C.get(id, { saved: S.saves }); return c ? (emojiFor(c) + ' ' + (lab(c.label) || c.label.fr)) : id; },
+    ...more,
+  });
+  const reward = () => { S.runs++; S.prog.xp += 30; keepRecipe(); confetti(); float('+30 ' + t('xp'), 'big'); saveProg(); checkQuests(); };
   async function runFull() {
     if (!S.ds || !S.chain.length) return;
     const name = await A.promptBox(t('namePrompt'), t('namePrompt'), (S.ds.name || 'atelier').replace(/\.[^.]+$/, '') + ' — atelier');
     if (name == null) return;
-    A.toast(t('run'));
-    try {
-      const buf = await A.apiRaw('POST', '/game/run', { file: S.srcId, chain: S.chain, other: S.otherId || undefined, name, format: 'xlsx' });
-      const blob = new Blob([buf.body], { type: 'application/octet-stream' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = buf.filename || 'atelier.xlsx';
-      document.body.appendChild(a); a.click(); a.remove();
-      S.runs++; S.prog.xp += 30; keepRecipe(); A.toast(t('done'), 'good'); confetti(); float('+30 ' + t('xp'), 'big'); saveProg(); checkQuests(); paint();
-    } catch (e) { A.fail(e); }
+    // background job: progress bar while the whole file goes through the cards, then a « Télécharger » button
+    await A.job('game', { file: S.srcId, chain: S.chain, other: S.otherId || undefined, name, format: 'xlsx' }, jobOpts(name, {
+      onDone: () => { reward(); paint(); },
+    }));
   }
   async function makeTable() {
     if (!S.ds || !S.chain.length) return;
     const name = await A.promptBox(t('namePrompt'), t('namePrompt'), (S.ds.name || 'Atelier') + ' (atelier)');
     if (name == null) return;
-    try {
-      const r = await A.api('POST', '/game/run', { file: S.srcId, chain: S.chain, other: S.otherId || undefined, name, toTable: name });
-      A.toast(t('tableDone').replace('{n}', A.N(r.rows)), 'good');
-      S.runs++; S.prog.xp += 30; keepRecipe(); confetti(); float('+30 ' + t('xp'), 'big'); saveProg(); checkQuests();
-      await loadLists(); paint();
-    } catch (e) { A.fail(e); }
+    await A.job('game', { file: S.srcId, chain: S.chain, other: S.otherId || undefined, name, toTable: name }, jobOpts(name, {
+      onDone: async () => { reward(); await loadLists(); paint(); },
+    }));
   }
   async function saveCombo() {
     if (!S.chain.length) return;

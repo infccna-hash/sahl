@@ -644,41 +644,69 @@ app.get('/api/game/data', auth(), wrap((req, res) => {
   const ds = src.startsWith('t:') ? tableDataset(Number(src.slice(2)), limit) : GAME.dataset(src.replace(/^f:/, ''), limit);
   res.json({ cols: ds.cols, rows: ds.rows, name: ds.name, limit });
 }));
-app.post('/api/game/run', auth('agent'), wrap((req, res) => {
-  const { file, chain = [], other, name, format, toTable } = req.body || {};
+// ---- combinations (Atelier « Jouer » and page « Croiser ») -------------------------------------
+// The same work runs two ways: directly (POST /api/game/run, /api/flow/run — the answer is the file)
+// or as a background job (POST /api/job) that reports its progress and keeps the file ready to download.
+// P(stage, pct, next, info) records the progress and lets the server answer other requests in between.
+const httpErr = (status, payload) => Object.assign(new Error(payload.error || 'error'), { status, payload });
+const noP = async () => {};
+const loadDs = id => { const s = String(id || ''); return s.startsWith('t:') ? tableDataset(Number(s.slice(2)), 0) : GAME.dataset(s.replace(/^f:/, ''), 0); };
+function rowQuota(user, incoming, target) {
+  const maxRows = Number(process.env.MAX_ROWS || 0), maxTable = Number(process.env.MAX_TABLE_ROWS || 0);
+  if (maxRows) { const cur = db.prepare('select coalesce(sum(rows),0) n from tables_meta').get().n; if (cur + incoming > maxRows) return { error: 'quota_rows', rows: cur, incoming, limit: maxRows }; }
+  if (target && maxTable && target.rows + incoming > maxTable) return { error: 'quota_table', rows: target.rows, incoming, limit: maxTable };
+  if (!target) {
+    const lim = Number((db.prepare('select max_rows from users where id=?').get(user.id) || {}).max_rows || 0);
+    if (lim) { const cur = db.prepare('select coalesce(sum(rows),0) n from tables_meta where created_by=?').get(user.id).n; if (cur + incoming > lim) return { error: 'quota_user', rows: cur, incoming, limit: lim }; }
+  }
+  return null;
+}
+async function gameWork(user, body, P = noP, opts = {}) {
+  const { file, chain = [], other, name, format, toTable } = body || {};
   if (!Array.isArray(chain) || chain.length > 40) throw new Error('bad_chain');
-  const saved = savedCards(req.user.id);
-  let ds;
-  if (String(file || '').startsWith('t:')) ds = tableDataset(Number(String(file).slice(2)), 0);
-  else ds = GAME.dataset(String(file || '').replace(/^f:/, ''), 0);
+  const saved = savedCards(user.id);
+  await P('read', 2, other ? 18 : 30, { name: String(file || '') });
+  const ds = loadDs(file);
   if (!ds.cols.length) throw new Error('empty_source');
   let otherDs = null;
-  if (other) otherDs = String(other).startsWith('t:') ? tableDataset(Number(String(other).slice(2)), 0) : GAME.dataset(String(other).replace(/^f:/, ''), 0);
+  if (other) { await P('read', 18, 30, { name: String(other) }); otherDs = loadDs(other); }
   const ctx = { other: () => otherDs, preview: false, saved };
-  const out = CARDS.apply(ds, chain, ctx).ds;
-
+  // card by card (same as CARDS.apply, without copying the rows at every step) so the progress moves with each card
+  const steps = chain.filter(s => s && !s.off), base = 30, span = toTable ? 55 : 50;
+  let cur = CARDS.clone(ds);
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[i];
+    await P('card', base + Math.round((i / Math.max(1, steps.length)) * span), base + Math.round(((i + 1) / Math.max(1, steps.length)) * span), { n: i + 1, of: steps.length, card: step.card, rows: cur.rows.length });
+    const c = CARDS.get(step.card, { saved });
+    if (!c) throw new Error('carte inconnue: ' + step.card);
+    if (c.custom) cur = CARDS.apply(cur, c.chain, ctx).ds;
+    else { const o = c.run(cur, step.p || {}, ctx); if (o) cur = o; }
+  }
+  const out = cur;
+  const what = `${ds.name || file} : ${chain.length} cartes, ${out.rows.length} lignes, colonnes : ${out.cols.map(c => c.name).join(', ').slice(0, 300)}`;
   if (toTable) {
     if (!out.cols.length) throw new Error('empty_result');
     if (out.rows.length > 1000000) throw new Error('too_many_rows');
-    const tid = D.createTable(String(toTable || name || 'Atelier').slice(0, 120), 'atelier', out.cols.map(c => ({ name: c.name, type: c.type })), null, req.user.id);
+    await P('table', 85, 99, { rows: out.rows.length });
+    const tid = D.createTable(String(toTable || name || 'Atelier').slice(0, 120), 'atelier', out.cols.map(c => ({ name: c.name, type: c.type })), null, user.id);
     D.insertRows(tid, out.cols.map(c => c.c), null, out.rows.map(r => r.map(v => (v == null ? '' : v))));
     D.refreshCount(tid);
-    audit(req.user, 'game_table', `${name || ''} ← ${ds.name || file} : ${out.rows.length} lignes, colonnes : ${out.cols.map(c => c.name).join(', ').slice(0, 300)}`);
-    return res.json({ table: tid, rows: out.rows.length, cols: out.cols.length });
+    audit(user, 'game_table', `${name || ''} ← ${what.replace(/ : \d+ cartes,/, ' :')}`);
+    return { type: 'table', table: tid, rows: out.rows.length, cols: out.cols.length };
   }
+  await P('write', 80, 99, { rows: out.rows.length });
   const r = GAME.buildOutput(out, { name: name || 'atelier', format });
-  res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(r.filename)}`, 'X-Rows': String(out.rows.length), 'X-Format': r.format });
-  audit(req.user, 'game_run', `export ${r.filename} ← ${ds.name || file} : ${chain.length} cartes, ${out.rows.length} lignes, colonnes : ${out.cols.map(c => c.name).join(', ').slice(0, 300)}`);
-  res.send(r.buffer);
-}));
-// Croiser plusieurs fichiers (page « Croiser ») : même moteur que l'aperçu du navigateur, sur les fichiers entiers.
-app.post('/api/flow/run', auth('agent'), wrap((req, res) => {
-  const { nodes = [], main, links = [], name, format, toTable, appendTo, query } = req.body || {};
+  audit(user, 'game_run', `export ${r.filename} ← ${what}${opts.job ? ' (tâche)' : ''}`);
+  return { type: 'file', filename: r.filename, format: r.format, buffer: r.buffer, rows: out.rows.length, cols: out.cols.length };
+}
+async function flowWork(user, body, P = noP, opts = {}) {
+  const { nodes = [], main, links = [], name, format, toTable, appendTo, query } = body || {};
   if (!Array.isArray(nodes) || !nodes.length || nodes.length > 10 || !Array.isArray(links) || links.length > 20 || !nodes.includes(main)) throw new Error('bad_flow');
   const data = {};
-  for (const id of nodes) {
-    const sid = String(id);
-    data[sid] = sid.startsWith('t:') ? tableDataset(Number(sid.slice(2)), 0) : GAME.dataset(sid.replace(/^f:/, ''), 0);
+  for (let i = 0; i < nodes.length; i++) {
+    const sid = String(nodes[i]);
+    await P('read', 2 + Math.round((i / nodes.length) * 33), 2 + Math.round(((i + 1) / nodes.length) * 33), { n: i + 1, of: nodes.length, name: sid });
+    data[sid] = loadDs(sid);
   }
   const str = (v, n) => String(v == null ? '' : v).slice(0, n || 200);
   const cleanLinks = links.map((l, i) => ({
@@ -686,6 +714,8 @@ app.post('/api/flow/run', auth('agent'), wrap((req, res) => {
     join: FLOW.JOINS.includes(l.join) ? l.join : undefined,
     keys: Array.isArray(l.keys) ? l.keys.slice(0, 8).map(k => ({ ca: str(k && k.ca), cb: str(k && k.cb) })) : undefined,
   }));
+  const total = Object.values(data).reduce((s, d) => s + d.rows.length, 0);
+  await P('join', 35, 78, { rows: total, links: cleanLinks.length });
   let out;
   if (query && typeof query === 'object') {
     // requête « comme Access » : grille de champs, jointures, totaux, analyse croisée, doublons, union
@@ -705,45 +735,94 @@ app.post('/api/flow/run', auth('agent'), wrap((req, res) => {
     out = FLOW.run(data, { main: String(main), links: cleanLinks }).ds;
   }
   const what = `${nodes.map(id => data[id].name).join(' × ')} : ${out.rows.length} lignes, colonnes : ${out.cols.map(c => c.name).join(', ').slice(0, 300)}`;
-  const quota = (incoming, target) => {
-    const maxRows = Number(process.env.MAX_ROWS || 0), maxTable = Number(process.env.MAX_TABLE_ROWS || 0);
-    if (maxRows) { const cur = db.prepare('select coalesce(sum(rows),0) n from tables_meta').get().n; if (cur + incoming > maxRows) return { error: 'quota_rows', rows: cur, incoming, limit: maxRows }; }
-    if (target && maxTable && target.rows + incoming > maxTable) return { error: 'quota_table', rows: target.rows, incoming, limit: maxTable };
-    if (!target) {
-      const lim = Number((db.prepare('select max_rows from users where id=?').get(req.user.id) || {}).max_rows || 0);
-      if (lim) { const cur = db.prepare('select coalesce(sum(rows),0) n from tables_meta where created_by=?').get(req.user.id).n; if (cur + incoming > lim) return { error: 'quota_user', rows: cur, incoming, limit: lim }; }
-    }
-    return null;
-  };
   if (appendTo) {
     // requête Ajout : verser le résultat dans une table existante, colonne par colonne (même nom)
     const m = getMeta(Number(appendTo));
     if (!out.cols.length) throw new Error('empty_result');
-    const over = quota(out.rows.length, m); if (over) return res.status(413).json(over);
+    const over = rowQuota(user, out.rows.length, m); if (over) throw httpErr(413, over);
     const plan = out.cols.map(c => { const ex = m.cols.find(x => U.fold(x.name) === U.fold(c.name)); return ex ? ex.c : null; });
     const keep = plan.map((c, i) => (c ? i : -1)).filter(i => i >= 0);
-    if (!keep.length) return res.status(409).json({ error: 'columns_mismatch', unknown: out.cols.map(c => c.name), cols: m.cols.map(c => ({ c: c.c, name: c.name })) });
+    if (!keep.length) throw httpErr(409, { error: 'columns_mismatch', unknown: out.cols.map(c => c.name), cols: m.cols.map(c => ({ c: c.c, name: c.name })) });
+    await P('table', 82, 99, { rows: out.rows.length });
     D.insertRows(m.id, keep.map(i => plan[i]), m.key_c, out.rows.map(r => keep.map(i => (r[i] == null ? '' : r[i]))));
     const n = D.refreshCount(m.id);
     const skipped = out.cols.filter((c, i) => !plan[i]).map(c => c.name);
-    audit(req.user, 'flow_append', `${m.name} +${out.rows.length} ← ${what}`);
-    return res.json({ table: m.id, rows: out.rows.length, total: n, skipped });
+    audit(user, 'flow_append', `${m.name} +${out.rows.length} ← ${what}`);
+    return { type: 'append', table: m.id, tableName: m.name, rows: out.rows.length, total: n, skipped };
   }
   if (toTable) {
     if (!out.cols.length) throw new Error('empty_result');
     if (out.rows.length > 1000000) throw new Error('too_many_rows');
-    const over = quota(out.rows.length, null); if (over) return res.status(413).json(over);
-    const tid = D.createTable(String(toTable || name || 'Croisement').slice(0, 120), 'croiser', out.cols.map(c => ({ name: c.name, type: c.type })), null, req.user.id);
+    const over = rowQuota(user, out.rows.length, null); if (over) throw httpErr(413, over);
+    await P('table', 82, 99, { rows: out.rows.length });
+    const tid = D.createTable(String(toTable || name || 'Croisement').slice(0, 120), 'croiser', out.cols.map(c => ({ name: c.name, type: c.type })), null, user.id);
     D.insertRows(tid, out.cols.map(c => c.c), null, out.rows.map(r => r.map(v => (v == null ? '' : v))));
     D.refreshCount(tid);
-    audit(req.user, 'flow_table', `${name || ''} ← ${what}`);
-    return res.json({ table: tid, rows: out.rows.length, cols: out.cols.length });
+    audit(user, 'flow_table', `${name || ''} ← ${what}`);
+    return { type: 'table', table: tid, rows: out.rows.length, cols: out.cols.length };
   }
+  await P('write', 80, 99, { rows: out.rows.length });
   const r = GAME.buildOutput(out, { name: name || 'croisement', format });
-  res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(r.filename)}`, 'X-Rows': String(out.rows.length), 'X-Format': r.format });
-  audit(req.user, 'flow_run', `export ${r.filename} ← ${what}`);
+  audit(user, 'flow_run', `export ${r.filename} ← ${what}${opts.job ? ' (tâche)' : ''}`);
+  return { type: 'file', filename: r.filename, format: r.format, buffer: r.buffer, rows: out.rows.length, cols: out.cols.length };
+}
+const sendWork = (res, r) => {
+  if (r.type !== 'file') { const { type, tableName, ...rest } = r; return res.json(rest); }
+  res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(r.filename)}`, 'X-Rows': String(r.rows), 'X-Format': r.format });
   res.send(r.buffer);
+};
+const direct = work => wrap(async (req, res) => {
+  try { sendWork(res, await work(req.user, req.body)); } catch (e) { if (e.status) return res.status(e.status).json(e.payload); throw e; }
+});
+app.post('/api/game/run', auth('agent'), direct(gameWork));
+// Croiser plusieurs fichiers (page « Croiser ») : même moteur que l'aperçu du navigateur, sur les fichiers entiers.
+app.post('/api/flow/run', auth('agent'), direct(flowWork));
+
+// Background jobs: progress bar + the result kept 30 minutes for « Télécharger »
+const JOBS = new Map(), JOB_DIR = path.join(D.DATA_DIR, 'jobs'), JOB_TTL = 30 * 60 * 1000;
+try { fs.rmSync(JOB_DIR, { recursive: true, force: true }); } catch (e) { /* first start */ }
+fs.mkdirSync(JOB_DIR, { recursive: true });
+const tick = () => new Promise(r => setImmediate(r));
+const dropJob = j => { JOBS.delete(j.id); if (j.file) fs.rm(j.file, { force: true }, () => {}); };
+setInterval(() => { const t = Date.now(); for (const j of JOBS.values()) if ((j.done || j.error) && t - j.end > JOB_TTL) dropJob(j); }, 60 * 1000).unref();
+const jobView = j => ({
+  id: j.id, kind: j.kind, stage: j.stage, pct: j.pct, next: j.next, info: j.info, done: j.done, error: j.error, payload: j.payload,
+  elapsed: (j.end || Date.now()) - j.t0, result: j.result, expires: j.end ? j.end + JOB_TTL : null,
+});
+app.post('/api/job', auth('agent'), wrap(async (req, res) => {
+  const { kind, ...body } = req.body || {};
+  const work = kind === 'game' ? gameWork : kind === 'flow' ? flowWork : null;
+  if (!work) throw new Error('bad_job');
+  const mine = [...JOBS.values()].filter(j => j.user === req.user.id && !j.done && !j.error).length;
+  if (mine >= 3) throw new Error('too_many_jobs');
+  const j = { id: crypto.randomUUID(), user: req.user.id, kind, stage: 'start', pct: 0, next: 2, info: {}, done: false, error: null, t0: Date.now(), end: 0, result: null };
+  JOBS.set(j.id, j);
+  const P = async (stage, pct, next, info) => { Object.assign(j, { stage, pct, next, info: info || {} }); await tick(); };
+  // start the work: it runs up to its first progress step, so the answer already says what comes first
+  // (reading a big file keeps the server busy, so a later poll would only be answered once it is read)
+  const running = work(req.user, body, P, { job: true });
+  res.json(jobView(j));
+  try {
+    const r = await running;
+    if (r.type === 'file') {
+      j.file = path.join(JOB_DIR, j.id + '.bin');
+      await fs.promises.writeFile(j.file, r.buffer);
+      const { buffer, ...meta } = r; j.result = { ...meta, size: buffer.length };
+    } else j.result = r;
+    Object.assign(j, { stage: 'done', pct: 100, next: 100, done: true, end: Date.now() });
+  } catch (e) {
+    if (!e.status && !/^[a-z_]+$/.test(e.message || '')) console.error(e);
+    Object.assign(j, { error: e.message || 'error', payload: e.payload || null, end: Date.now() });
+  }
 }));
+const ownJob = (req, res) => { const j = JOBS.get(String(req.params.id)); if (!j || (j.user !== req.user.id && req.user.role !== 'admin')) { res.status(404).json({ error: 'not_found' }); return null; } return j; };
+app.get('/api/job/:id', auth('agent'), (req, res) => { const j = ownJob(req, res); if (j) res.json(jobView(j)); });
+app.get('/api/job/:id/file', auth('agent'), (req, res) => {
+  const j = ownJob(req, res); if (!j) return;
+  if (!j.done || !j.file || !fs.existsSync(j.file)) return res.status(410).json({ error: 'expired' });
+  res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(j.result.filename)}`, 'X-Rows': String(j.result.rows) });
+  res.sendFile(j.file);
+});
 app.get('/api/game/saves', auth(), (req, res) => res.json(savedCards(req.user.id)));
 app.post('/api/game/saves', auth('agent'), wrap((req, res) => {
   const { name, chain, color, icon } = req.body || {};
