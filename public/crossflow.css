@@ -265,3 +265,4 @@
 }
 @media (prefers-reduced-motion: reduce) { .xn, .xf-empty div, .xf-svg .xl.temp { animation: none; } }
 [dir=rtl] .xj .venn { transform: scaleX(-1); }
+.xf-r-acts #xfdl:not(:disabled) { background: #fff; border-color: #14a37f; color: #0f6b56; box-shadow: 0 3px 0 #9fdcc3; font-weight: 900; }

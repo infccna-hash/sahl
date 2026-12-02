@@ -431,16 +431,29 @@
     const defName = () => S.nodes.map(n => short(n.id)).join(' x ').slice(0, 80);
     box.querySelector('#xfdl').onclick = async () => {
       const name = await A.promptBox(t('namePrompt'), t('namePrompt'), defName()); if (name == null) return;
-      try { const b = await A.apiRaw('POST', '/flow/run', { ...body(), name, format: 'xlsx' }); const blob = new Blob([b.body], { type: 'application/octet-stream' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = b.filename || 'croisement.xlsx'; document.body.appendChild(a); a.click(); a.remove(); A.toast(t('done'), 'good'); } catch (e) { A.fail(e); }
+      await A.job('flow', { ...body(), name, format: 'xlsx' }, jobOpts(name));
     };
-    const mkTable = async () => {
-      const name = await A.promptBox(t('namePrompt'), t('namePrompt'), defName()); if (name == null) return null;
-      try { const x = await A.api('POST', '/flow/run', { ...body(), name, toTable: name }); A.toast(tf('tableDone', { n: A.N(x.rows) }), 'good'); S.tables = await A.api('GET', '/tables').catch(() => S.tables); drawList(); return x; } catch (e) { A.fail(e); return null; }
+    const mkTable = async (then) => {
+      const name = await A.promptBox(t('namePrompt'), t('namePrompt'), defName()); if (name == null) return;
+      await A.job('flow', { ...body(), name, toTable: name }, jobOpts(name, {
+        onDone: async x => { S.tables = await A.api('GET', '/tables').catch(() => S.tables); drawList(); if (then) then(x); },
+      }));
     };
-    box.querySelector('#xftb').onclick = mkTable;
+    box.querySelector('#xftb').onclick = () => mkTable();
     box.querySelector('#xfap').onclick = () => appendDialog(body, ds);
-    box.querySelector('#xfat').onclick = async () => { const x = await mkTable(); if (x && window.SahlAtelier) { const st = window.SahlAtelier.state(); st.srcId = 't:' + x.table; st.ds = null; A.go('atelier'); setTimeout(() => { const s = document.querySelector('#atsrc'); if (s) { s.value = 't:' + x.table; s.dispatchEvent(new Event('change')); } }, 600); } };
+    box.querySelector('#xfat').onclick = () => mkTable(); // the done card offers « Continuer dans l'Atelier »
   }
+  function toAtelier(x) {
+    if (!x || !window.SahlAtelier) return;
+    const st = window.SahlAtelier.state(); st.srcId = 't:' + x.table; st.ds = null; A.go('atelier');
+    setTimeout(() => { const s = document.querySelector('#atsrc'); if (s) { s.value = 't:' + x.table; s.dispatchEvent(new Event('change')); } }, 600);
+  }
+  // progress window options: file names, and « Continuer dans l'Atelier » when a table was made
+  const jobOpts = (title, more) => ({
+    title, icon: '🔀', name: id => short(id),
+    actions: r => (r.type === 'file' ? [] : [{ label: '🃏 ' + t('toAtelier'), cls: 'job-go', run: toAtelier }]),
+    ...more,
+  });
   // requête Ajout : choose an existing table; columns go where the names match
   async function appendDialog(body, ds) {
     let tables = S.tables;
@@ -454,10 +467,7 @@
       b.onclick = async () => {
         const tb = tables.find(x => String(x.id) === b.dataset.t); md.close();
         if (!(await A.confirmBox(tf('appAsk', { n: A.N((lastRun && lastRun.ds.rows.length) || 0) + (S.nodes.some(n => (S.data[n.id] || { rows: [] }).rows.length >= 2000) ? '+' : ''), t: tb.name })))) return;
-        try {
-          const x = await A.api('POST', '/flow/run', { ...body(), appendTo: tb.id });
-          A.toast(tf('appDone', { n: A.N(x.rows), t: tb.name }) + (x.skipped && x.skipped.length ? ' ' + tf('appSkip', { c: x.skipped.join(', ') }) : ''), 'good');
-        } catch (e) { A.fail(e); }
+        await A.job('flow', { ...body(), appendTo: tb.id }, jobOpts(tb.name));
       };
     });
   }

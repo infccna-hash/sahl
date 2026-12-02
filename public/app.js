@@ -129,8 +129,122 @@ document.addEventListener('click', e => {
   const lk = e.target.closest('a[href^="#/"]'); if (lk && lk.getAttribute('href') === (location.hash || '#/')) { e.preventDefault(); render(); return; }
   if (e.target.closest('[data-logout]')) api('POST', '/logout', {}).finally(() => { S.user = null; location.hash = '#/'; render(); });
 });
+// Combinaison en tâche de fond : barre de progression, puis un gros bouton « Télécharger » quand c'est prêt.
+// kind: 'game' (Atelier) | 'flow' (Croiser) ; o: { title, icon, name(id), card(id), actions(result) → [{label, cls, run}], onDone(result) }
+const JOB_T = {
+  start: ['Préparation…', 'تحضير…'], read: ['Lecture des fichiers', 'قراءة الملفات'], readOne: ['Lecture de « {name} »', 'قراءة «{name}»'],
+  card: ['Cartes du combo', 'بطاقات الكومبو'], cardOne: ['Carte {n} / {of} : {card}', 'البطاقة {n} / {of}: {card}'],
+  join: ['Croisement', 'المقارنة'], joinOne: ['Croisement de {rows} lignes ({links} lien(s))', 'مقارنة {rows} سطر ({links} رابط)'],
+  write: ['Fichier Excel', 'ملف إكسل'], writeOne: ['Écriture du fichier Excel ({rows} lignes)', 'كتابة ملف إكسل ({rows} سطر)'],
+  table: ['Table', 'الجدول'], tableOne: ['Écriture dans la table ({rows} lignes)', 'الكتابة في الجدول ({rows} سطر)'],
+  done: ['Prêt !', 'جاهز!'], ready: ['{rows} lignes · {cols} colonnes', '{rows} سطر · {cols} أعمدة'], appended: ['{rows} lignes ajoutées à « {t} » (total {total})', 'أضيف {rows} سطر إلى «{t}» (المجموع {total})'],
+  dl: ['Télécharger', 'تنزيل'], again: ['Le fichier reste disponible 30 minutes.', 'يبقى الملف متاحاً 30 دقيقة.'], openT: ['Ouvrir la table', 'فتح الجدول'],
+  hide: ['Continuer en arrière-plan', 'المتابعة في الخلفية'], close: ['Fermer', 'إغلاق'], failed: ['Ça n’a pas marché', 'لم تنجح العملية'],
+  elapsed: ['Temps', 'الوقت'], skipped: ['Colonnes ignorées : {c}', 'أعمدة متجاهلة: {c}'], chipRun: ['Combinaison…', 'جارٍ الدمج…'], chipDone: ['Prêt · Télécharger', 'جاهز · تنزيل'],
+};
+const jt = (k, o) => JOB_T[k][LANG === 'ar' ? 1 : 0].replace(/\{(\w+)\}/g, (m, x) => (o && o[x] != null ? o[x] : m));
+const fmtTime = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const fmtSize = b => (b > 1048576 ? (b / 1048576).toFixed(1) + ' Mo' : Math.max(1, Math.round(b / 1024)) + ' Ko');
+function runJob(kind, body, o = {}) {
+  return new Promise(resolve => {
+    const st = { j: null, shown: 0, stageAt: Date.now(), stage: '', hidden: false, m: null, chip: null, fin: false };
+    const names = o.name || (x => x), cardName = o.card || (x => x);
+    const plan = [kind === 'game' ? 'card' : 'join', body.toTable || body.appendTo ? 'table' : 'write'];
+    const stages = ['read', ...plan];
+    const label = j => {
+      const i = j.info || {};
+      if (j.stage === 'read') return jt('readOne', { name: names(i.name || '') }) + (i.of > 1 ? ` (${i.n}/${i.of})` : '');
+      if (j.stage === 'card') return jt('cardOne', { n: i.n, of: i.of, card: cardName(i.card) });
+      if (j.stage === 'join') return jt('joinOne', { rows: N(i.rows || 0), links: i.links || 0 });
+      if (j.stage === 'write') return jt('writeOne', { rows: N(i.rows || 0) });
+      if (j.stage === 'table') return jt('tableOne', { rows: N(i.rows || 0) });
+      return jt('start');
+    };
+    const pct = () => {
+      const j = st.j; if (!j) return 0; if (j.done) return 100;
+      // between two server updates the bar keeps moving toward the end of the current stage (never past it)
+      const k = 1 - Math.exp(-(Date.now() - st.stageAt) / 4000);
+      return Math.max(st.shown, Math.min(j.next - 1, j.pct + (j.next - j.pct) * k * 0.92));
+    };
+    const doneHTML = r => {
+      const a = (o.actions ? o.actions(r) : []);
+      return `<div class="job-done"><div class="job-ok">✅</div><div><b>${jt('done')}</b><small>${r.type === 'append' ? esc(jt('appended', { rows: N(r.rows), t: r.tableName || '', total: N(r.total) })) : esc(jt('ready', { rows: N(r.rows), cols: N(r.cols) }))}${r.size ? ' · ' + fmtSize(r.size) : ''}</small>
+        ${r.skipped && r.skipped.length ? `<small>${esc(jt('skipped', { c: r.skipped.join(', ') }))}</small>` : ''}</div></div>
+        <div class="job-acts">${r.type === 'file' ? `<a class="btn pri job-dl" href="/api/job/${encodeURIComponent(st.j.id)}/file" download="${esc(r.filename || '')}">⬇ ${jt('dl')}<small>${esc(r.filename || '')}</small></a>` : ''}
+        ${r.type !== 'file' ? `<a class="btn pri job-dl" href="#/t/${r.table}" data-close>▦ ${jt('openT')}</a>` : ''}
+        ${a.map((x, i) => `<button type="button" class="btn ${x.cls || ''}" data-act="${i}">${x.label}</button>`).join('')}</div>
+        ${r.type === 'file' ? `<p class="job-note">${jt('again')}</p>` : ''}`;
+    };
+    const body2 = () => {
+      const j = st.j || { stage: 'start', pct: 0 };
+      if (j.error) return `<div class="job-err">⚠ <b>${jt('failed')}</b><span>${esc(errText(Object.assign(new Error(j.error), { payload: j.payload })))}</span></div>`;
+      if (j.done) return doneHTML(j.result);
+      const p = Math.round(pct()), cur = stages.indexOf(j.stage);
+      return `<div class="job-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><div class="job-fill" style="width:${p}%"></div></div>
+        <div class="job-row"><b class="job-pct">${p} %</b><span class="job-stage">${esc(label(j))}</span><span class="job-time">⏱ ${fmtTime(Date.now() - st.t0)}</span></div>
+        <ol class="job-steps">${stages.map((s, i) => `<li class="${i < cur ? 'ok' : i === cur ? 'on' : ''}"><span>${i < cur ? '✓' : i + 1}</span>${jt(s)}</li>`).join('')}</ol>`;
+    };
+    const paintModal = () => {
+      if (!st.m || st.hidden) return;
+      const box = st.m.el.querySelector('.job-body'); if (!box) return;
+      const j = st.j || {};
+      const fs = j.done || j.error ? 'end' : 'run', foot = st.m.el.querySelector('.job-foot');
+      if (foot.dataset.s !== fs) {
+        foot.dataset.s = fs;
+        foot.innerHTML = fs === 'end' ? `<button type="button" data-close>${jt('close')}</button>` : `<button type="button" id="jobhide">${jt('hide')}</button>`;
+        const hb = foot.querySelector('#jobhide'); if (hb) hb.onclick = () => { st.hidden = true; st.m.close(); };
+      }
+      if ((j.done || j.error) && box.dataset.s === 'end') return;
+      box.dataset.s = j.done || j.error ? 'end' : 'run';
+      box.innerHTML = body2();
+      if (j.done) st.m.el.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => { const x = (o.actions(j.result) || [])[+b.dataset.act]; st.m.close(); x && x.run && x.run(j.result); }; });
+    };
+    const openModal = () => {
+      st.hidden = false; removeChip();
+      st.m = modal(`<div class="mhead"><h2>${o.icon || '⚙️'} ${esc(o.title || '')}</h2></div><div class="job-body"></div><div class="mfoot job-foot"></div>`);
+      st.m.el.classList.add('job');
+      st.m.onClose = () => { if (!st.j || (!st.j.done && !st.j.error)) { st.hidden = true; paintChip(); } else removeChip(); st.m = null; };
+      paintModal();
+    };
+    const removeChip = () => { if (st.chip) { st.chip.remove(); st.chip = null; } };
+    const paintChip = () => {
+      if (!st.hidden) return;
+      if (!st.chip) { st.chip = document.createElement('button'); st.chip.className = 'job-chip'; st.chip.onclick = () => { if ($('#modal').hidden) openModal(); }; document.body.appendChild(st.chip); }
+      const j = st.j || {};
+      st.chip.classList.toggle('ready', !!j.done); st.chip.classList.toggle('bad', !!j.error);
+      st.chip.innerHTML = j.done ? `⬇ ${jt('chipDone')}` : j.error ? `⚠ ${jt('failed')}` : `<i style="--p:${Math.round(pct())}%"></i>${jt('chipRun')} ${Math.round(pct())} %`;
+    };
+    st.t0 = Date.now();
+    openModal();
+    const loop = setInterval(() => { st.shown = pct(); paintModal(); paintChip(); }, 250);
+    const finish = () => {
+      if (st.fin) return; st.fin = true; clearInterval(loop);
+      if (st.hidden && st.j.done && $('#modal').hidden) openModal(); else { paintModal(); paintChip(); }
+      if (st.j.done) { toast(jt('done'), 'good'); o.onDone && o.onDone(st.j.result); }
+      resolve(st.j.done ? st.j.result : null);
+    };
+    (async () => {
+      try {
+        const first = await api('POST', '/job', { kind, ...body });
+        const id = first.id; st.j = first; st.stageAt = Date.now();
+        if (first.done || first.error) return finish();
+        while (true) {
+          await new Promise(r => setTimeout(r, 450));
+          const j = await api('GET', '/job/' + encodeURIComponent(id));
+          if (j.stage !== st.j.stage || j.pct !== st.j.pct) { st.stageAt = Date.now(); st.shown = Math.max(st.shown, j.pct); }
+          st.j = j;
+          if (j.done || j.error) return finish();
+        }
+      } catch (e) {
+        st.j = { ...(st.j || {}), error: e.message, payload: e.payload || null };
+        if (e.message === 'login') { clearInterval(loop); return resolve(null); }
+        finish();
+      }
+    })();
+  });
+}
 window.Sahl = {
-  api, apiRaw, t, esc, N, icon, toast, fail, modal, confirmBox, promptBox, can, go, render,
+  job: runJob, api, apiRaw, t, esc, N, icon, toast, fail, modal, confirmBox, promptBox, can, go, render,
   get user() { return S.user; }, LANG: () => LANG, I: () => I,
 };
 
